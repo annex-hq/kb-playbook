@@ -6,6 +6,7 @@ Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm
 - [ci.md](ci.md): the GitHub Actions workflow, what it runs and the rules it follows.
 - [configuration.md](configuration.md): deployment variables (`env.ts`, `.env.example`, `turbo.json`) and application settings.
 - [conventions.md](conventions.md): commits, branches, exact dependency versions, code quality gates and git hooks.
+- [dependencies.md](dependencies.md): Renovate cadence, the owner who reviews update pull requests and the merge rule.
 - [deployment.md](deployment.md): Vercel and Neon hosting, the build command, variables per environment and how to reproduce a Vercel build locally.
 - [design-system.md](design-system.md): Tailwind tokens (colour roles, light and dark themes, contrast), the base components and the rule "role tokens only".
 - [interface-standards.md](interface-standards.md): accessibility, performance, SEO, mobile-first and strings standards, and the app shell layout.
