@@ -1,0 +1,16 @@
+{
+  "name": "kb-playbook",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "build": "turbo build",
+    "test": "turbo test && node --test scripts/*.test.mjs",
+    "typecheck": "turbo typecheck",
+    "lint": "turbo lint && pnpm check:boundaries",
+    "check:boundaries": "node scripts/check-boundaries.mjs"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14",
+    "typescript": "^5.9.0"
+  }
+}
