@@ -14,7 +14,7 @@ Postgres on Neon, accessed with Drizzle. Everything lives in `packages/database`
 | `pnpm --filter database verify-restore -- <url>` (`scripts/verify-restore.ts`) | Checks a restored database: recorded migrations equal the repository's files, every `public` table readable; exits non-zero otherwise. See [runbook.md](runbook.md).                   |
 | `createTestDb()` (`@annex-hq/database/testing`)                                | An in-memory PGlite database with the same SQL files applied; `reset()` empties every table, `close()` frees it. Kept apart from the main entry so the application never loads PGlite. |
 
-The migrator records each applied file in `drizzle.__drizzle_migrations`; running it again applies nothing. `0000_init` is empty: it proves the mechanism. `0001_rate_limits` creates `rate_limits` (see [security.md](security.md)); its Drizzle definition is in `src/schema.ts`, exported by `src/index.ts`.
+The migrator records each applied file in `drizzle.__drizzle_migrations`; running it again applies nothing. `0000_init` is empty: it proves the mechanism. `0001_rate_limits` creates `rate_limits` (see [security.md](security.md)); `0002_authentication` creates `users`, `auth_credentials`, `auth_sessions` and `auth_events` (see [authentication.md](authentication.md)). Their Drizzle definitions are in `src/schema.ts`, exported by `src/index.ts`.
 
 ## Rules
 

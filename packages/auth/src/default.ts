@@ -1,0 +1,23 @@
+import { getDb } from "@annex-hq/database";
+import { env } from "./env.ts";
+import { limit } from "./rate-limit.ts";
+import { createAuth } from "./service.ts";
+
+let instance: ReturnType<typeof createAuth> | undefined;
+
+/** The services on the application database, the application rate limiter and the deployment's setup secret. */
+function auth() {
+  instance ??= createAuth({ db: getDb(), limit, setupSecret: env.SETUP_SECRET });
+  return instance;
+}
+
+export const createFirstAdmin: ReturnType<typeof createAuth>["createFirstAdmin"] = (...args) =>
+  auth().createFirstAdmin(...args);
+export const signInWithPassword: ReturnType<typeof createAuth>["signInWithPassword"] = (...args) =>
+  auth().signInWithPassword(...args);
+export const createSession: ReturnType<typeof createAuth>["createSession"] = (...args) =>
+  auth().createSession(...args);
+export const revokeSession: ReturnType<typeof createAuth>["revokeSession"] = (...args) =>
+  auth().revokeSession(...args);
+export const resolvePrincipal: ReturnType<typeof createAuth>["resolvePrincipal"] = (...args) =>
+  auth().resolvePrincipal(...args);
