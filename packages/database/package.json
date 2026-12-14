@@ -11,7 +11,8 @@
   "scripts": {
     "migrate": "node --env-file-if-exists=../../.env.local src/migrate-cli.ts",
     "test": "DATABASE_URL=postgres://test@localhost:5432/test vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify-restore": "node scripts/verify-restore.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.2.2",

@@ -14,6 +14,7 @@ Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm
 - [design-system.md](design-system.md): Tailwind tokens (colour roles, light and dark themes, contrast), the base components and the rule "role tokens only".
 - [interface-standards.md](interface-standards.md): accessibility, performance, SEO, mobile-first and strings standards, and the app shell layout.
 - [persistence.md](persistence.md): migrations, `getDb()`, `createTestDb()` and the rules for schema changes.
+- [runbook.md](runbook.md): the Neon plan and point-in-time restore window, how to restore, the `verify-restore` check and the restore drill log.
 - [security.md](security.md): security headers sent on every response and the rate limiter usage rule.
 - [testing.md](testing.md): test levels, Vitest setup, the PGlite test database, the privacy and history test matrix and the rules `pnpm check:tests` enforces.
 

@@ -4,14 +4,15 @@ Postgres on Neon, accessed with Drizzle. Everything lives in `packages/database`
 
 ## Pieces
 
-| Piece                                           | Role                                                                                                                                                                                   |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getDb()` (`src/client.ts`)                     | The application database: Neon serverless driver, created on first call, shared afterwards. Reads `DATABASE_URL` through `src/env.ts`.                                                 |
-| `src/schema.ts`                                 | Drizzle table definitions, matching the SQL files (the SQL files stay the source of the schema).                                                                                       |
-| `migrations/`                                   | Numbered SQL files (`0000_init.sql`, `0001_….sql`, …) and `meta/_journal.json`, one entry per file.                                                                                    |
-| `migrate(url)` (`src/migrate.ts`)               | Applies, in journal order, the migrations the database has not recorded, with the `drizzle-orm` migrator over a plain `pg` TCP connection (works on Neon and on a local Postgres).     |
-| `pnpm --filter database migrate`                | Runs `migrate` on `DATABASE_URL` (the shell, else `.env.local`). The only way to migrate.                                                                                              |
-| `createTestDb()` (`@annex-hq/database/testing`) | An in-memory PGlite database with the same SQL files applied; `reset()` empties every table, `close()` frees it. Kept apart from the main entry so the application never loads PGlite. |
+| Piece                                                                          | Role                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getDb()` (`src/client.ts`)                                                    | The application database: Neon serverless driver, created on first call, shared afterwards. Reads `DATABASE_URL` through `src/env.ts`.                                                 |
+| `src/schema.ts`                                                                | Drizzle table definitions, matching the SQL files (the SQL files stay the source of the schema).                                                                                       |
+| `migrations/`                                                                  | Numbered SQL files (`0000_init.sql`, `0001_….sql`, …) and `meta/_journal.json`, one entry per file.                                                                                    |
+| `migrate(url)` (`src/migrate.ts`)                                              | Applies, in journal order, the migrations the database has not recorded, with the `drizzle-orm` migrator over a plain `pg` TCP connection (works on Neon and on a local Postgres).     |
+| `pnpm --filter database migrate`                                               | Runs `migrate` on `DATABASE_URL` (the shell, else `.env.local`). The only way to migrate.                                                                                              |
+| `pnpm --filter database verify-restore -- <url>` (`scripts/verify-restore.ts`) | Checks a restored database: recorded migrations equal the repository's files, every `public` table readable; exits non-zero otherwise. See [runbook.md](runbook.md).                   |
+| `createTestDb()` (`@annex-hq/database/testing`)                                | An in-memory PGlite database with the same SQL files applied; `reset()` empties every table, `close()` frees it. Kept apart from the main entry so the application never loads PGlite. |
 
 The migrator records each applied file in `drizzle.__drizzle_migrations`; running it again applies nothing. `0000_init` is empty: it proves the mechanism. `0001_rate_limits` creates `rate_limits` (see [security.md](security.md)); `0002_authentication` creates `users`, `auth_credentials`, `auth_sessions` and `auth_events`, and `0003_api_tokens` creates `auth_tokens` (see [authentication.md](authentication.md)). Their Drizzle definitions are in `src/schema.ts`, exported by `src/index.ts`.
 
@@ -32,4 +33,4 @@ Write the next numbered `.sql` file in `packages/database/migrations/`, add its 
 
 ## Tests
 
-`pnpm --filter database test` (Vitest) covers `createTestDb` and `reset`, `migrate` run twice against a Postgres reached over TCP (PGlite behind `@electric-sql/pglite-socket`), the journal and SQL file consistency, `getDb` and the environment validation. See [testing.md](testing.md) for the test strategy.
+`pnpm --filter database test` (Vitest) covers `createTestDb` and `reset`, `migrate` run twice against a Postgres reached over TCP (PGlite behind `@electric-sql/pglite-socket`), the journal and SQL file consistency, `verify` of `verify-restore` (`scripts/verify-restore.test.ts`), `getDb` and the environment validation. See [testing.md](testing.md) for the test strategy.
