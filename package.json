@@ -6,12 +6,13 @@
     "build": "turbo build",
     "test": "turbo test && node --test scripts/*.test.mjs",
     "typecheck": "turbo typecheck",
-    "lint": "biome ci . && pnpm check:boundaries && pnpm check:docs && pnpm check:versions",
+    "lint": "biome ci . && pnpm check:boundaries && pnpm check:docs && pnpm check:versions && pnpm check:tests",
     "format": "biome check --write .",
     "prepare": "lefthook install",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:docs": "node scripts/check-docs.mjs",
-    "check:versions": "node scripts/check-versions.mjs"
+    "check:versions": "node scripts/check-versions.mjs",
+    "check:tests": "node scripts/check-tests.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

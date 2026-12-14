@@ -31,4 +31,4 @@ Write the next numbered `.sql` file in `packages/database/migrations/`, add its 
 
 ## Tests
 
-`pnpm --filter database test` (Vitest) covers `createTestDb` and `reset`, `migrate` run twice against a Postgres reached over TCP (PGlite behind `@electric-sql/pglite-socket`), the journal and SQL file consistency, `getDb` and the environment validation.
+`pnpm --filter database test` (Vitest) covers `createTestDb` and `reset`, `migrate` run twice against a Postgres reached over TCP (PGlite behind `@electric-sql/pglite-socket`), the journal and SQL file consistency, `getDb` and the environment validation. See [testing.md](testing.md) for the test strategy.
