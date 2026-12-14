@@ -37,6 +37,11 @@ test("a DATABASE_URL that is not a Postgres URL throws naming it", () => {
   );
 });
 
+test("a Vercel preview build validates nothing", () => {
+  expect(() => validateEnv({ VERCEL_ENV: "preview" })).not.toThrow();
+  expect(() => validateEnv({ VERCEL_ENV: "production" })).toThrow(/DATABASE_URL/);
+});
+
 test(".env.example lists exactly the declared variables", () => {
   const listed = readFileSync(new URL(".env.example", root), "utf8")
     .split("\n")

@@ -1,0 +1,28 @@
+# Security
+
+The app is behind authentication and exposed to the internet: every response carries security headers, and attempts that can be guessed (sign-in, setup secret check, invitation acceptance) go through a rate limiter.
+
+## Headers
+
+`apps/web/next.config.ts` sends `securityHeaders()` (`apps/web/src/security-headers.ts`) on every route (`/:path*`).
+
+| Header                      | Value                                                                                                                                                                                                                                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Content-Security-Policy`   | `default-src 'self'`; scripts and styles `'self' 'unsafe-inline'` (Next.js inlines them and a static header cannot carry a nonce); `'unsafe-eval'` in development only; `object-src 'none'`; `frame-ancestors 'none'`; images, fonts and connections limited to `'self'` (`data:`/`blob:` for images, `data:` for fonts) |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains`                                                                                                                                                                                                                                                                                    |
+| `X-Content-Type-Options`    | `nosniff`                                                                                                                                                                                                                                                                                                                |
+| `Referrer-Policy`           | `strict-origin-when-cross-origin`                                                                                                                                                                                                                                                                                        |
+| `X-Frame-Options`           | `DENY`                                                                                                                                                                                                                                                                                                                   |
+| `Permissions-Policy`        | accelerometer, autoplay, camera, display-capture, geolocation, gyroscope, magnetometer, microphone, payment and usb denied                                                                                                                                                                                               |
+
+A feature that needs another origin (an image host, an API) widens the matching CSP directive in `security-headers.ts` and its test in the same change.
+
+## Rate limiter
+
+`limit({ key, max, windowSeconds })` in `packages/auth` (`src/rate-limit.ts`) returns `{ allowed, retryAfterSeconds }`. It is a fixed window per key: the first call of a key starts the window, each call counts (refused ones included), and the first call after `windowSeconds` starts a new window. Counters live in the `rate_limits` Postgres table (one atomic upsert per call), so every serverless instance shares them. `createRateLimiter(db, clock)` builds the same limiter on any database and clock; tests use it with `createTestDb`.
+
+Usage rule: callers choose the key and the numbers. A key names the action and the thing attempted (`sign-in:<email>`, `setup-secret:<ip>`), never a secret in clear. A caller that gets `allowed: false` refuses the attempt and sends the delay as `Retry-After`. Sign-in, the setup secret check and invitation acceptance must call `limit()` before checking the credential.
+
+## Tests
+
+`apps/web/src/security-headers.test.ts` covers the headers of the exported config; `packages/auth/src/rate-limit.test.ts` covers the limiter on `createTestDb`. See [testing.md](testing.md).
