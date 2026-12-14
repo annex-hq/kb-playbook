@@ -39,10 +39,11 @@ check_variable() { # name, pattern, expected
 
 if [ -f .env.example ]; then
   if [ ! -f .env.local ]; then
-    problems+=(".env.local is missing: copy .env.example to .env.local and fill DATABASE_URL and APP_URL.")
+    problems+=(".env.local is missing: copy .env.example to .env.local and fill DATABASE_URL, APP_URL and SETUP_SECRET.")
   else
     check_variable DATABASE_URL '^postgres(ql)?://[^[:space:]]+$' "a Postgres URL (postgres://...)"
     check_variable APP_URL '^https?://[^[:space:]]+$' "an absolute http(s) URL"
+    check_variable SETUP_SECRET '^.{24,}$' "at least 24 characters"
   fi
 fi
 

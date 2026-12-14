@@ -12,7 +12,11 @@
   },
   "overrides": [
     {
-      "includes": ["apps/web/src/env.ts", "packages/database/src/env.ts"],
+      "includes": [
+        "apps/web/src/env.ts",
+        "packages/database/src/env.ts",
+        "packages/auth/src/env.ts"
+      ],
       "linter": { "rules": { "style": { "noProcessEnv": "off" } } }
     }
   ]
