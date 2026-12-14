@@ -8,5 +8,11 @@
       "preset": "recommended",
       "style": { "noProcessEnv": "error" }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["apps/web/src/env.ts"],
+      "linter": { "rules": { "style": { "noProcessEnv": "off" } } }
+    }
+  ]
 }

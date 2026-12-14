@@ -21,6 +21,31 @@ if [ -f package.json ]; then
   command -v pnpm >/dev/null 2>&1 || problems+=("pnpm is not installed: run 'corepack enable'.")
 fi
 
+# Deployment variables of .env.local (apps/web/src/env.ts): names only, never values.
+check_variable() { # name, pattern, expected
+  local line value
+  line="$(tr -d '\r' < .env.local | grep -E "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" | tail -n 1)"
+  # Same reading as dotenv: optional "export", spaces around "=", quotes, trailing " # comment".
+  value="$(printf '%s' "$line" | sed -E -e 's/^[^=]*=[[:space:]]*//' | sed -E \
+    -e 's/^"([^"]*)".*$/\1/' -e t \
+    -e "s/^'([^']*)'.*$/\\1/" -e t \
+    -e 's/[[:space:]]+#.*$//' -e 's/[[:space:]]+$//')"
+  if [ -z "$line" ] || [ -z "$value" ]; then
+    problems+=("$1 is missing in .env.local: set it to $3 (see .env.example).")
+  elif ! [[ "$value" =~ $2 ]]; then
+    problems+=("$1 is invalid in .env.local: it must be $3.")
+  fi
+}
+
+if [ -f .env.example ]; then
+  if [ ! -f .env.local ]; then
+    problems+=(".env.local is missing: copy .env.example to .env.local and fill DATABASE_URL and APP_URL.")
+  else
+    check_variable DATABASE_URL '^postgres(ql)?://[^[:space:]]+$' "a Postgres URL (postgres://...)"
+    check_variable APP_URL '^https?://[^[:space:]]+$' "an absolute http(s) URL"
+  fi
+fi
+
 if [ ${#problems[@]} -gt 0 ]; then
   printf 'check: %s\n' "${problems[@]}" >&2
   exit 1

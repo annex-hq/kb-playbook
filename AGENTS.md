@@ -13,3 +13,7 @@ Layers: `apps/*` import only `knowledge` and `auth`; only `packages/knowledge` a
 ## Documentation
 
 A change that alters behaviour, structure, commands or a decision updates the documents in `docs/` that describe it, and `docs/README.md`, in the same change. Durable documentation states the present.
+
+## Configuration
+
+Deployment variables are read and validated in one `env.ts` (t3-env + zod); `process.env` appears nowhere else (Biome `noProcessEnv`). `.env.example` lists every variable; `.env.local` is never committed. A variable read at build time is also declared in `turbo.json` (`tasks.build.env`). Settings an admin can change live in a `settings` database table with a default in code, never in the environment: application name (default "Knowledge base", 60 characters max), invitation link validity (default 3 days), days before an entry is flagged not verified (default 180). Migrations apply only when `VERCEL_ENV=production`; previews and local builds touch no database. `IMPERSONATION_ENABLED` (boolean, default `false`, deployment variable only) and `SETUP_SECRET` (at least 24 characters, required in production) are declared by the tickets that use them.
