@@ -1,0 +1,25 @@
+# Configuration
+
+Two kinds of configuration, kept apart.
+
+## Deployment variables
+
+Environment variables, set per environment in Vercel and locally in `.env.local` (gitignored, never committed).
+
+- Each application or package that needs variables has one `env.ts` (t3-env + zod). It reads `process.env`, validates it and exports a typed `env` object. `apps/web/src/env.ts` is the first.
+- `process.env` appears nowhere else. `pnpm check:process-env` (part of `pnpm lint`) fails on any read outside an `env.ts` file; its test (`scripts/check-process-env.test.mjs`) runs in `pnpm test`.
+- Validation runs when the app or the build starts (`next.config.ts` imports `env.ts`). An invalid or missing variable stops it with an error that names the variable, never its value.
+- `.env.example` lists every variable, with a comment. A test (`apps/web/src/env.test.ts`) fails when it differs from the variables declared in `env.ts`.
+- A variable read at build time is also declared in `turbo.json` (`tasks.build.env`); the same test checks it.
+- `scripts/check-env` reports a missing or invalid `DATABASE_URL` or `APP_URL` in `.env.local` (names only), and `scripts/setup` copies `.env.local` from the main clone into each new worktree.
+
+| Variable       | Rule                                        |
+| -------------- | ------------------------------------------- |
+| `DATABASE_URL` | Postgres URL (`postgres://` or `postgresql://`), required |
+| `APP_URL`      | Absolute `http(s)` URL of the deployment, required        |
+
+A ticket that adds a variable updates `env.ts`, `.env.example`, `turbo.json` when it is read at build time, `scripts/check-env` when the variable is needed locally, and this table.
+
+## Application settings
+
+Settings an admin can change live in a `settings` database table with a default in code, never in the environment: application name (default "Knowledge base", 60 characters max), invitation link validity (default 3 days), days before an entry is flagged not verified (default 180).
