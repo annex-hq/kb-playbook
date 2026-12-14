@@ -21,3 +21,11 @@ export const revokeSession: ReturnType<typeof createAuth>["revokeSession"] = (..
   auth().revokeSession(...args);
 export const resolvePrincipal: ReturnType<typeof createAuth>["resolvePrincipal"] = (...args) =>
   auth().resolvePrincipal(...args);
+export const requirePrincipal: ReturnType<typeof createAuth>["requirePrincipal"] = (...args) =>
+  auth().requirePrincipal(...args);
+export const createToken: ReturnType<typeof createAuth>["createToken"] = (...args) =>
+  auth().createToken(...args);
+export const listTokens: ReturnType<typeof createAuth>["listTokens"] = (...args) =>
+  auth().listTokens(...args);
+export const revokeToken: ReturnType<typeof createAuth>["revokeToken"] = (...args) =>
+  auth().revokeToken(...args);

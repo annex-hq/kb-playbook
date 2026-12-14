@@ -10,6 +10,7 @@ import {
   verifyPassword,
 } from "./crypto.ts";
 import {
+  AuthenticationError,
   ForbiddenError,
   InvalidCredentialsError,
   NotFoundError,
@@ -19,15 +20,21 @@ import {
 import type { MemberPrincipal, Principal, Profile } from "./principal.ts";
 import { anonymous, requireMember } from "./principal.ts";
 import type { RateLimit, RateLimitResult } from "./rate-limit.ts";
+import { bearerToken, createTokens } from "./tokens.ts";
 
 /** Failed or not, an attempt counts: at most 5 per 15 minutes for one login and for the setup secret. */
 export const ATTEMPT_LIMIT = { max: 5, windowSeconds: 15 * 60 };
+/** Failed bearer attempts: at most 10 per 15 minutes for one client. Valid tokens are not counted. */
+export const BEARER_FAILURE_LIMIT = { max: 10, windowSeconds: 15 * 60 };
 /** A session lasts 7 days. */
 export const SESSION_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 export const SESSION_COOKIE_NAME = "session";
 export const PASSWORD_MIN_LENGTH = 12;
 export const DISPLAY_NAME_MAX_LENGTH = 60;
 const LOGIN_PATTERN = /^[a-z0-9._-]{3,40}$/;
+
+/** Where a request comes from: `interface` uses the session cookie, `api` and `mcp` only a bearer token. */
+export type Surface = "interface" | "api" | "mcp";
 
 export type Session = { token: string; expiresAt: Date };
 
@@ -182,16 +189,16 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     if (revoked.length > 0) await record("signed_out", member.userId);
   }
 
-  /** The member of a valid session cookie; anonymous for an unknown, expired or revoked session or a deactivated member. */
-  async function resolvePrincipal(input: { cookie: string | undefined }): Promise<Principal> {
-    if (!input.cookie) return anonymous;
+  const tokens = createTokens({ db, clock });
+
+  async function resolveCookie(cookie: string): Promise<Principal> {
     const [row] = await db
       .select({ userId: users.id, displayName: users.displayName, profile: users.profile })
       .from(authSessions)
       .innerJoin(users, eq(users.id, authSessions.userId))
       .where(
         and(
-          eq(authSessions.tokenHash, sha256Hex(input.cookie)),
+          eq(authSessions.tokenHash, sha256Hex(cookie)),
           gt(authSessions.expiresAt, clock()),
           eq(users.active, true),
         ),
@@ -205,7 +212,63 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     return principal;
   }
 
-  return { createFirstAdmin, signInWithPassword, createSession, revokeSession, resolvePrincipal };
+  /**
+   * The principal of a request. When an `Authorization` header is supplied only it counts and the
+   * cookie is ignored: a valid bearer gives its owner with the token scope, anything else gives
+   * anonymous. Every failed bearer counts against `clientKey` and, past `BEARER_FAILURE_LIMIT`,
+   * throws `RateLimitedError`. Without a bearer, the cookie gives the session member or anonymous.
+   */
+  async function resolvePrincipal(input: {
+    cookie?: string | undefined;
+    authorization?: string | undefined;
+    /** Identifies the client for the rate limit of failed bearers, e.g. its IP address. */
+    clientKey?: string | undefined;
+  }): Promise<Principal> {
+    if (input.authorization !== undefined) {
+      const token = bearerToken(input.authorization);
+      const principal = token === undefined ? undefined : await tokens.resolveToken(token);
+      if (principal) return principal;
+      const result = await limit({
+        key: `bearer:${(input.clientKey ?? "unknown").slice(0, 80)}`,
+        ...BEARER_FAILURE_LIMIT,
+      });
+      if (!result.allowed) throw new RateLimitedError(result.retryAfterSeconds);
+      return anonymous;
+    }
+    return input.cookie ? resolveCookie(input.cookie) : anonymous;
+  }
+
+  /**
+   * The member of a request, or `AuthenticationError`. On `api` and `mcp` the cookie is never used.
+   */
+  async function requirePrincipal(input: {
+    surface: Surface;
+    cookie?: string | undefined;
+    authorization?: string | undefined;
+    clientKey?: string | undefined;
+  }): Promise<MemberPrincipal> {
+    const principal = await resolvePrincipal({
+      cookie: input.surface === "interface" ? input.cookie : undefined,
+      authorization: input.authorization,
+      clientKey: input.clientKey,
+    });
+    if (principal.kind === "anonymous") throw new AuthenticationError();
+    return principal;
+  }
+
+  const { createToken, listTokens, revokeToken } = tokens;
+
+  return {
+    createFirstAdmin,
+    signInWithPassword,
+    createSession,
+    revokeSession,
+    resolvePrincipal,
+    requirePrincipal,
+    createToken,
+    listTokens,
+    revokeToken,
+  };
 }
 
 function validateLogin(value: string): string {
