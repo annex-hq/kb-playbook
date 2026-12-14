@@ -24,9 +24,12 @@ fi
 # Deployment variables of .env.local (apps/web/src/env.ts): names only, never values.
 check_variable() { # name, pattern, expected
   local line value
-  line="$(grep -E "^$1=" .env.local | tail -n 1)"
-  value="${line#*=}"
-  value="${value%\"}"; value="${value#\"}"
+  line="$(tr -d '\r' < .env.local | grep -E "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" | tail -n 1)"
+  # Same reading as dotenv: optional "export", spaces around "=", quotes, trailing " # comment".
+  value="$(printf '%s' "$line" | sed -E -e 's/^[^=]*=[[:space:]]*//' | sed -E \
+    -e 's/^"([^"]*)".*$/\1/' -e t \
+    -e "s/^'([^']*)'.*$/\\1/" -e t \
+    -e 's/[[:space:]]+#.*$//' -e 's/[[:space:]]+$//')"
   if [ -z "$line" ] || [ -z "$value" ]; then
     problems+=("$1 is missing in .env.local: set it to $3 (see .env.example).")
   elif ! [[ "$value" =~ $2 ]]; then

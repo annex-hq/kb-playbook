@@ -24,6 +24,20 @@ test("valid DATABASE_URL and APP_URL pass", () => {
   assert.equal(run('DATABASE_URL="postgresql://u@h/db"\nAPP_URL="https://kb.example.com"\n').status, 0);
 });
 
+test("values are read like dotenv does", () => {
+  for (const file of [
+    "export DATABASE_URL=postgres://u@h/db\nexport APP_URL=http://l\n",
+    "DATABASE_URL=postgres://u@h/db\r\nAPP_URL=http://l\r\n",
+    "DATABASE_URL=postgres://u@h/db   \nAPP_URL=http://l  \n",
+    "DATABASE_URL='postgres://u@h/db'\nAPP_URL='http://l'\n",
+    'DATABASE_URL="postgres://u@h/db" # note\nAPP_URL=http://l # note\n',
+    "DATABASE_URL = postgres://u@h/db\nAPP_URL = http://l\n",
+  ]) {
+    assert.equal(run(file).status, 0, JSON.stringify(file));
+  }
+  assert.match(run("DATABASE_URL=\nAPP_URL=http://l\n").stderr, /DATABASE_URL is missing/);
+});
+
 test("a missing .env.local is reported", () => {
   const { status, stderr } = run(undefined);
   assert.equal(status, 1);
