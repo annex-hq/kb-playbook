@@ -8,7 +8,7 @@ pnpm + Turborepo monorepo. Packages are scoped `@annex-hq/<name>`. Code and docu
 | -------------------- | ------------------------------------------------------------------------------------ |
 | `apps/web`           | Next.js 16 App Router app: UI, API and the in-process MCP server                     |
 | `packages/knowledge` | Entries: visibility, permissions, history; every read and write                      |
-| `packages/auth`      | Authentication and identity                                                          |
+| `packages/auth`      | Authentication, identity and the rate limiter (`limit()`)                            |
 | `packages/database`  | Schema, `getDb()` and numbered SQL migrations; no product rule                       |
 | `scripts/`           | Worktree setup, environment check, boundary, docs, version and commit-message checks |
 

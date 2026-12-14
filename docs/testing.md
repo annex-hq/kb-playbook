@@ -4,15 +4,19 @@
 
 - Vitest is the only runner for package code. Each package that has tests has a `test` script (`vitest run`) and a `vitest.config.ts` with `maxWorkers: 2`.
 - `pnpm test` runs `turbo run test` (every package's `test` script) and then the `node:test` tests of the repository checks in `scripts/` (not a package).
-- Tests are colocated with the code as `*.test.ts`. No test uses `it.concurrent`.
+- Tests are colocated with the code as `*.test.ts` (`*.test.tsx` for components). No test uses `it.concurrent`.
 - `pnpm check:tests` (part of `pnpm lint`) fails when a package with a Vitest `test` script lacks `maxWorkers: 2`, or when a test file uses `.concurrent`.
 
 ## Levels
 
-| Level       | What it covers                                   | Example                                                                           |
-| ----------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
-| Unit        | A pure function, no I/O                          | `packages/database/src/env.test.ts` (`validateEnv`)                               |
-| Integration | Code against the real schema on in-memory PGlite | `packages/database/src/testing.test.ts` (reads and writes through `createTestDb`) |
+| Level       | What it covers                                                                                | Example                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Unit        | A pure function, no I/O                                                                       | `packages/database/src/env.test.ts` (`validateEnv`)                               |
+| Component   | A React component rendered with Testing Library and `user-event` (keyboard, accessible names) | `apps/web/src/components/Button.test.tsx`                                         |
+| Integration | Code against the real schema on in-memory PGlite                                              | `packages/database/src/testing.test.ts` (reads and writes through `createTestDb`) |
+| Integration | The rate limiter against the real schema                                                      | `packages/auth/src/rate-limit.test.ts` (`createRateLimiter` on `createTestDb`)    |
+
+Component tests start with `// @vitest-environment jsdom`; the other tests of `apps/web` run in Node. Accessibility is checked with `axe-core` run on the rendered component (see [interface-standards.md](interface-standards.md)). `apps/web/vitest.setup.ts` loads the `jest-dom` matchers and unmounts after each test.
 
 There are no browser tests. A separate `e2e/` package (Playwright, dedicated non-production database, run on demand) is added with the first critical interface journey.
 

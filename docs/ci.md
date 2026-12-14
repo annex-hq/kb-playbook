@@ -16,6 +16,6 @@ A failing test, a type error or a lint error fails the workflow.
 
 - No secret: the workflow has read-only `contents` permission and needs no environment variable.
 - The Node and pnpm versions are never written in the workflow.
-- Actions are pinned by major version and bumped through Renovate.
+- Actions are pinned by major version and bumped through Renovate ([dependencies.md](dependencies.md)).
 - `pnpm build` and end-to-end tests are not in CI. Deployment, accessibility and performance thresholds are out of scope.
 - Pull requests use `.github/pull_request_template.md`; issues use the templates in `.github/ISSUE_TEMPLATE/`.

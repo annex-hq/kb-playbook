@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { journalLength } from "./journal-length.ts";
 import { migrate } from "./migrate.ts";
 
 const client = new PGlite();
@@ -28,9 +29,9 @@ async function journal() {
   return rows;
 }
 
-test("migrate applies the empty migration to a fresh database and records it", async () => {
+test("migrate applies the journal migrations to a fresh database and records it", async () => {
   await migrate(url);
-  expect(await journal()).toHaveLength(1);
+  expect(await journal()).toHaveLength(journalLength);
 });
 
 test("running migrate again applies nothing more", async () => {

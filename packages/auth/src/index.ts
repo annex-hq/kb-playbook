@@ -8,3 +8,5 @@ export type {
   TokenScope,
 } from "./principal.ts";
 export { anonymous, requireMember } from "./principal.ts";
+export type { RateLimit, RateLimitResult } from "./rate-limit.ts";
+export { createRateLimiter, limit } from "./rate-limit.ts";
