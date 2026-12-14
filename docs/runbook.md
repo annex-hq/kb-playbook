@@ -24,9 +24,7 @@ The owner of the project (the repository owner). Nothing is automated and nothin
 3. Read its connection string: `neonctl connection-string restore-<date> --project-id <project id>`.
 4. Verify the branch: `pnpm --filter database verify-restore -- <connection string>`. It exits non-zero, with the problems on stderr, when the migration journal differs from the repository's files or a table of the `public` schema is not readable.
 5. Check by hand the data that was damaged, and that an admin can sign in (see below).
-6. Switch production to the branch, either way:
-   - set `DATABASE_URL` of the Production environment in Vercel to the branch connection string, then redeploy;
-   - or make the branch the project's default branch in Neon and keep `DATABASE_URL` pointing at it.
+6. Switch production to the branch: set `DATABASE_URL` of the Production environment in Vercel to the branch connection string (each Neon branch has its own endpoint), then redeploy. Optionally make the branch the project's default branch in Neon.
 7. Keep the damaged branch until the restore is confirmed, then delete it. Log the restore in "Restore drill log" when it was a drill.
 
 ## Checks after a restore
