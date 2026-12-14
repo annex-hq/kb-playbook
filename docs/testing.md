@@ -14,6 +14,7 @@
 | Unit        | A pure function, no I/O                                                                       | `packages/database/src/env.test.ts` (`validateEnv`)                               |
 | Component   | A React component rendered with Testing Library and `user-event` (keyboard, accessible names) | `apps/web/src/components/Button.test.tsx`                                         |
 | Integration | Code against the real schema on in-memory PGlite                                              | `packages/database/src/testing.test.ts` (reads and writes through `createTestDb`) |
+| Integration | The rate limiter against the real schema                                                      | `packages/auth/src/rate-limit.test.ts` (`createRateLimiter` on `createTestDb`)    |
 
 Component tests start with `// @vitest-environment jsdom`; the other tests of `apps/web` run in Node. `apps/web/vitest.setup.ts` loads the `jest-dom` matchers and unmounts after each test.
 
