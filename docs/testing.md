@@ -13,6 +13,7 @@
 | ----------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
 | Unit        | A pure function, no I/O                          | `packages/database/src/env.test.ts` (`validateEnv`)                               |
 | Integration | Code against the real schema on in-memory PGlite | `packages/database/src/testing.test.ts` (reads and writes through `createTestDb`) |
+| Integration | The rate limiter against the real schema         | `packages/auth/src/rate-limit.test.ts` (`createRateLimiter` on `createTestDb`)    |
 
 There are no browser tests. A separate `e2e/` package (Playwright, dedicated non-production database, run on demand) is added with the first critical interface journey.
 

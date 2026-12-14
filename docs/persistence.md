@@ -7,12 +7,13 @@ Postgres on Neon, accessed with Drizzle. Everything lives in `packages/database`
 | Piece                                           | Role                                                                                                                                                                                   |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `getDb()` (`src/client.ts`)                     | The application database: Neon serverless driver, created on first call, shared afterwards. Reads `DATABASE_URL` through `src/env.ts`.                                                 |
+| `src/schema.ts`                                 | Drizzle table definitions, matching the SQL files (the SQL files stay the source of the schema).                                                                                       |
 | `migrations/`                                   | Numbered SQL files (`0000_init.sql`, `0001_….sql`, …) and `meta/_journal.json`, one entry per file.                                                                                    |
 | `migrate(url)` (`src/migrate.ts`)               | Applies, in journal order, the migrations the database has not recorded, with the `drizzle-orm` migrator over a plain `pg` TCP connection (works on Neon and on a local Postgres).     |
 | `pnpm --filter database migrate`                | Runs `migrate` on `DATABASE_URL` (the shell, else `.env.local`). The only way to migrate.                                                                                              |
 | `createTestDb()` (`@annex-hq/database/testing`) | An in-memory PGlite database with the same SQL files applied; `reset()` empties every table, `close()` frees it. Kept apart from the main entry so the application never loads PGlite. |
 
-The migrator records each applied file in `drizzle.__drizzle_migrations`; running it again applies nothing. The first migration is empty: it proves the mechanism and creates no table.
+The migrator records each applied file in `drizzle.__drizzle_migrations`; running it again applies nothing. `0000_init` is empty: it proves the mechanism. `0001_rate_limits` creates `rate_limits` (see [security.md](security.md)); its Drizzle definition is in `src/schema.ts`, exported by `src/index.ts`.
 
 ## Rules
 
