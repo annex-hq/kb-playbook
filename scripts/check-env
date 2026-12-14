@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Checks what the project permanently needs. Changes nothing. Reports every problem in one run.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+problems=()
+
+command -v git >/dev/null 2>&1 || problems+=("git is not installed: install git.")
+
+if [ -f package.json ]; then
+  if ! command -v node >/dev/null 2>&1; then
+    problems+=("node is not installed: install the version in .nvmrc (e.g. 'nvm install').")
+  elif [ -f .nvmrc ]; then
+    want="$(tr -d 'v \n' < .nvmrc)"
+    have="$(node -p 'process.versions.node')"
+    case "$have" in
+      "$want"|"$want".*) ;;
+      *) problems+=("node $have found, .nvmrc asks for $want: run 'nvm use'.") ;;
+    esac
+  fi
+  command -v pnpm >/dev/null 2>&1 || problems+=("pnpm is not installed: run 'corepack enable'.")
+fi
+
+if [ ${#problems[@]} -gt 0 ]; then
+  printf 'check: %s\n' "${problems[@]}" >&2
+  exit 1
+fi

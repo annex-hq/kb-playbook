@@ -1,0 +1,4 @@
+{
+  "setup": "scripts/setup",
+  "check": "scripts/check-env"
+}

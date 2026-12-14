@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Prepares a fresh worktree: copies untracked local files from the main clone, then installs dependencies.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+main_clone="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
+root="$(pwd)"
+
+if [ "$main_clone" != "$root" ]; then
+  for f in .env.local; do
+    if [ -f "$main_clone/$f" ] && [ ! -e "$root/$f" ]; then
+      cp "$main_clone/$f" "$root/$f"
+    fi
+  done
+fi
+
+if [ -f package.json ]; then
+  if ! command -v pnpm >/dev/null 2>&1; then
+    echo "setup: pnpm is not installed. Run 'corepack enable' (Node is read from .nvmrc), then rerun scripts/setup." >&2
+    exit 1
+  fi
+  if [ -f pnpm-lock.yaml ]; then
+    pnpm install --frozen-lockfile
+  else
+    pnpm install
+  fi
+fi
