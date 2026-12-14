@@ -185,6 +185,9 @@ importers:
 
   .:
     devDependencies:
+      '@toolmesh/agent-deck':
+        specifier: 0.1.2
+        version: 0.1.2
       turbo:
         specifier: ^2.11.14
         version: 2.11.14
@@ -533,6 +536,11 @@ packages:
   '@swc/helpers@0.5.24':
     resolution: {integrity: sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==}
 
+  '@toolmesh/agent-deck@0.1.2':
+    resolution: {integrity: sha512-RcjC+OKq5zs66MWkTjJWqGRTr1dPCs5CwFlbSG2nHE5KYWLO7vcI9VIVer2kEkRsOJ+ms3BR2RdkqUcE4FyWCw==}
+    engines: {node: '>=22.14'}
+    hasBin: true
+
   '@turbo/darwin-64@2.11.14':
     resolution: {integrity: sha512-ti7YYdhZf2RemBVwDAl1fp3GfpnmSX/mT6tfMzAroFhg6r/b4fB+bTUGLCH8sHDe4Bg2uy91mM4ASsrc84NDRg==}
     cpu: [x64]
@@ -871,6 +879,8 @@ snapshots:
     optional: true
 
   '@swc/helpers@0.5.24': {}
+
+  '@toolmesh/agent-deck@0.1.2': {}
 
   '@turbo/darwin-64@2.11.14':
     optional: true

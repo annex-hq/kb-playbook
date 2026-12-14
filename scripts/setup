@@ -24,4 +24,7 @@ if [ -f package.json ]; then
   else
     pnpm install
   fi
+  if [ -f ai-plugin.lock.json ]; then
+    pnpm exec agent-deck install --frozen
+  fi
 fi

@@ -1,0 +1,81 @@
+{
+  "lockfileVersion": 1,
+  "writeAgentsMd": true,
+  "plugins": [
+    {
+      "id": "doc",
+      "request": {
+        "id": "doc",
+        "source": "github:annex-hq/agent-pack-project",
+        "plugin": "doc"
+      },
+      "resolved": {
+        "type": "git",
+        "url": "https://github.com/annex-hq/agent-pack-project.git",
+        "sha": "5cd2466f458ad1234de863508aa0dc41e120f36b"
+      },
+      "integrity": "sha256-3c065f9e98562c0afe34e9a9381b09c536e4b9eb2ac2145a96220caf85bf0f54",
+      "components": {
+        "skills": [
+          "doc-sync"
+        ],
+        "agents": [],
+        "commands": [],
+        "rules": [],
+        "hooks": false,
+        "mcp": []
+      },
+      "agentsSnippets": [
+        {
+          "skill": "doc-sync",
+          "body": "- **Code change.** If the `doc-sync` skill is available, follow it in the same task to bring the project's documentation up to date with what changed. Do not wait for a separate request to update the documentation."
+        }
+      ]
+    },
+    {
+      "id": "git-workflow",
+      "request": {
+        "id": "git-workflow",
+        "source": "github:annex-hq/agent-pack-toolbelt",
+        "plugin": "git-workflow"
+      },
+      "resolved": {
+        "type": "git",
+        "url": "https://github.com/annex-hq/agent-pack-toolbelt.git",
+        "sha": "86d09cadec05f6d484751d0030c47be6940fb1d4"
+      },
+      "integrity": "sha256-61cff988ff80a512cd73dc7663985eddb004a775e8526bc2b182c7cc298c2833",
+      "components": {
+        "skills": [
+          "branch-name",
+          "changelog",
+          "commit",
+          "pr-description"
+        ],
+        "agents": [],
+        "commands": [],
+        "rules": [],
+        "hooks": false,
+        "mcp": []
+      },
+      "agentsSnippets": [
+        {
+          "skill": "branch-name",
+          "body": "- **Branch.** If the `branch-name` skill is available, follow it when naming or creating a branch."
+        },
+        {
+          "skill": "changelog",
+          "body": "- **Changelog.** If the `changelog` skill is available, follow it when updating `CHANGELOG.md` or cutting a release."
+        },
+        {
+          "skill": "commit",
+          "body": "- **Commit.** If the `commit` skill is available, follow it when committing. Commit only when the user asks."
+        },
+        {
+          "skill": "pr-description",
+          "body": "- **Pull request.** If the `pr-description` skill is available, follow it when opening a pull request."
+        }
+      ]
+    }
+  ]
+}
