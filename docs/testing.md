@@ -16,7 +16,7 @@
 | Integration | Code against the real schema on in-memory PGlite                                              | `packages/database/src/testing.test.ts` (reads and writes through `createTestDb`) |
 | Integration | The rate limiter against the real schema                                                      | `packages/auth/src/rate-limit.test.ts` (`createRateLimiter` on `createTestDb`)    |
 
-Component tests start with `// @vitest-environment jsdom`; the other tests of `apps/web` run in Node. `apps/web/vitest.setup.ts` loads the `jest-dom` matchers and unmounts after each test.
+Component tests start with `// @vitest-environment jsdom`; the other tests of `apps/web` run in Node. Accessibility is checked with `axe-core` run on the rendered component (see [interface-standards.md](interface-standards.md)). `apps/web/vitest.setup.ts` loads the `jest-dom` matchers and unmounts after each test.
 
 There are no browser tests. A separate `e2e/` package (Playwright, dedicated non-production database, run on demand) is added with the first critical interface journey.
 
