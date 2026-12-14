@@ -1,0 +1,36 @@
+import { AuthenticationError } from "./errors.ts";
+
+export type Profile = "member" | "admin";
+
+export type TokenScope = "full_access" | "read_only";
+
+export type Credential = { kind: "session" } | { kind: "token"; scope: TokenScope };
+
+export type Member = {
+  userId: string;
+  displayName: string;
+  profile: Profile;
+};
+
+/** The one identity every service function receives as its first argument. */
+export type Principal =
+  | { kind: "anonymous" }
+  | {
+      kind: "member";
+      member: Member;
+      credential: Credential;
+      /** User id of the admin acting as `member`, when impersonating. */
+      impersonatorId?: string;
+    };
+
+export type MemberPrincipal = Extract<Principal, { kind: "member" }>;
+
+export const anonymous: Principal = { kind: "anonymous" };
+
+/** Returns the member of the principal, or throws `AuthenticationError` for anonymous. */
+export function requireMember(principal: Principal): Member {
+  if (principal.kind === "anonymous") {
+    throw new AuthenticationError();
+  }
+  return principal.member;
+}

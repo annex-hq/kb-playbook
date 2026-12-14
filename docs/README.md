@@ -3,6 +3,7 @@
 Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm check:docs` fails when one is missing.
 
 - [architecture.md](architecture.md): monorepo structure, layer rules and the checks that enforce them.
+- [business-layer.md](business-layer.md): the `Principal` every service receives first, `requireMember` and the authentication and forbidden errors.
 - [ci.md](ci.md): the GitHub Actions workflow, what it runs and the rules it follows.
 - [configuration.md](configuration.md): deployment variables (`env.ts`, `.env.example`, `turbo.json`) and application settings.
 - [conventions.md](conventions.md): commits, branches, exact dependency versions, code quality gates and git hooks.
