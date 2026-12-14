@@ -6,3 +6,24 @@ dist
 next-env.d.ts
 .env*
 !.env.example
+
+# >>> @toolmesh/agent-deck (managed: rewritten by agent-deck install)
+.ai/installed/
+.ai/current
+ai-plugin.local.json
+.cursor/rules/agent-deck-profile.mdc
+/.claude/plugins/doc
+/.claude/plugins/git-workflow
+/.claude/skills/branch-name
+/.claude/skills/changelog
+/.claude/skills/commit
+/.claude/skills/doc-sync
+/.claude/skills/pr-description
+/.cursor/plugins/doc
+/.cursor/plugins/git-workflow
+/.cursor/skills/branch-name
+/.cursor/skills/changelog
+/.cursor/skills/commit
+/.cursor/skills/doc-sync
+/.cursor/skills/pr-description
+# <<< @toolmesh/agent-deck

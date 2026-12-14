@@ -188,6 +188,9 @@ importers:
       '@biomejs/biome':
         specifier: 2.6.11
         version: 2.6.11
+      '@toolmesh/agent-deck':
+        specifier: 0.1.2
+        version: 0.1.2
       lefthook:
         specifier: 2.2.4
         version: 2.2.4
@@ -853,6 +856,11 @@ packages:
         optional: true
       zod:
         optional: true
+
+  '@toolmesh/agent-deck@0.1.2':
+    resolution: {integrity: sha512-RcjC+OKq5zs66MWkTjJWqGRTr1dPCs5CwFlbSG2nHE5KYWLO7vcI9VIVer2kEkRsOJ+ms3BR2RdkqUcE4FyWCw==}
+    engines: {node: '>=22.14'}
+    hasBin: true
 
   '@turbo/darwin-64@2.11.14':
     resolution: {integrity: sha512-ti7YYdhZf2RemBVwDAl1fp3GfpnmSX/mT6tfMzAroFhg6r/b4fB+bTUGLCH8sHDe4Bg2uy91mM4ASsrc84NDRg==}
@@ -1830,6 +1838,8 @@ snapshots:
     optionalDependencies:
       typescript: 5.9.3
       zod: 4.6.7
+
+  '@toolmesh/agent-deck@0.1.2': {}
 
   '@turbo/darwin-64@2.11.14':
     optional: true

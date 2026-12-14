@@ -1,0 +1,14 @@
+{
+  "plugins": [
+    {
+      "id": "doc",
+      "source": "github:annex-hq/agent-pack-project",
+      "plugin": "doc"
+    },
+    {
+      "id": "git-workflow",
+      "source": "github:annex-hq/agent-pack-toolbelt",
+      "plugin": "git-workflow"
+    }
+  ]
+}
