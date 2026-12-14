@@ -47,6 +47,8 @@ Vercel (Root Directory `apps/web`, build command in `apps/web/vercel.json`: prod
 
 Schema = numbered SQL files in `packages/database/migrations/` with `meta/_journal.json`. The `drizzle-orm` migrator applies them at production build only (`VERCEL_ENV=production`) before `next build`; a failing migration fails the build. Never `drizzle-kit push`, never a manual migration; an applied migration is never edited; migrations only add (no drop, no rename). Status values and the `slug` format are protected by SQL `CHECK` constraints. History is an append-only table. Tests apply the same files on in-memory PGlite.
 
+Backup and restore: see `docs/runbook.md`; a restore drill is logged there before any real data.
+
 ## Tests
 
 Vitest, one `test` script per package run by `turbo run test`, colocated `*.test.ts`, `maxWorkers: 2`, no `it.concurrent`. Test database: in-memory PGlite via `createTestDb` (`packages/database`), real migrations. Privacy is tested over 3 channels (service, API route handlers, MCP tools through an SDK client on `InMemoryTransport`) × identities (unauthenticated, another member, author, `read_only` token, deactivated member, admin, impersonating admin); every write is checked for a history line; stale updates are refused on every channel. Browser tests, when they exist, live in a separate `e2e/` package on a dedicated database, run on demand.
