@@ -43,6 +43,10 @@ Schema = numbered SQL files in `packages/database/migrations/` with `meta/_journ
 
 Vitest, one `test` script per package run by `turbo run test`, colocated `*.test.ts`, `maxWorkers: 2`, no `it.concurrent`. Test database: in-memory PGlite via `createTestDb` (`packages/database`), real migrations. Privacy is tested over 3 channels (service, API route handlers, MCP tools through an SDK client on `InMemoryTransport`) × identities (unauthenticated, another member, author, `read_only` token, deactivated member, admin, impersonating admin); every write is checked for a history line; stale updates are refused on every channel. Browser tests, when they exist, live in a separate `e2e/` package on a dedicated database, run on demand.
 
+## CI
+
+`.github/workflows/check.yml` on pull requests and pushes to `main` runs `pnpm test`, `pnpm typecheck`, `pnpm lint` with no secret; Node version from `.nvmrc`, pnpm from `packageManager`; actions pinned by major version, bumped through Renovate. `pnpm build` and end-to-end tests stay out of CI. Dependencies are exact versions with a lockfile; lint and format use Biome alone.
+
 <!-- agent-deck:skills:start -->
 ## Skills
 

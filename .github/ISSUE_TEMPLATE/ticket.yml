@@ -1,0 +1,37 @@
+name: Ticket
+description: A piece of work with checkable acceptance criteria
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: The problem and the outcome.
+    validations:
+      required: true
+  - type: textarea
+    id: build
+    attributes:
+      label: What to build
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: One checkbox per acceptance criterion.
+      value: "- [ ] "
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Tests
+      description: Tests to write, or none with what guards the change.
+  - type: textarea
+    id: docs
+    attributes:
+      label: Documentation update
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
