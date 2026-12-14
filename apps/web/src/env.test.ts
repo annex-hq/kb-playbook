@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const valid = { DATABASE_URL: "postgres://user:secret@localhost:5432/kb", APP_URL: "https://kb.example.com" };
+const valid = {
+  DATABASE_URL: "postgres://user:secret@localhost:5432/kb",
+  APP_URL: "https://kb.example.com",
+};
 
 // env.ts validates the environment when imported: the "test" script of package.json provides a valid one.
 const { server, validateEnv } = await import("./env.ts");
@@ -29,7 +32,10 @@ test("an APP_URL that is not a URL throws naming it, and never prints the value"
 });
 
 test("a DATABASE_URL that is not a Postgres URL throws naming it", () => {
-  assert.throws(() => validateEnv({ ...valid, DATABASE_URL: "https://example.com" }), /DATABASE_URL/);
+  assert.throws(
+    () => validateEnv({ ...valid, DATABASE_URL: "https://example.com" }),
+    /DATABASE_URL/,
+  );
 });
 
 test(".env.example lists exactly the declared variables", () => {

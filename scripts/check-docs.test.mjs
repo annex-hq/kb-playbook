@@ -14,7 +14,9 @@ function repoWith(files, index) {
   writeFileSync(join(root, "docs", "README.md"), index);
   return root;
 }
-after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+after(() => {
+  for (const r of roots) rmSync(r, { recursive: true, force: true });
+});
 
 test("a docs/*.md file absent from the index is reported", () => {
   const root = repoWith(["architecture.md", "x.md"], "- [architecture](architecture.md): layers\n");

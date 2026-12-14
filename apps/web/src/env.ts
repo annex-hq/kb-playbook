@@ -13,7 +13,9 @@ export function validateEnv(runtimeEnv: Record<string, string | undefined>) {
     runtimeEnv,
     emptyStringAsUndefined: true,
     onValidationError: (issues) => {
-      const lines = issues.map((issue) => `${issue.path?.join(".") ?? "(unknown)"}: ${issue.message}`);
+      const lines = issues.map(
+        (issue) => `${issue.path?.join(".") ?? "(unknown)"}: ${issue.message}`,
+      );
       throw new Error(`Invalid environment variables:\n${lines.join("\n")}`);
     },
   });

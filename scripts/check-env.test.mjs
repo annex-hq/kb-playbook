@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
 import { after, test } from "node:test";
 
 const roots = [];
@@ -15,13 +15,18 @@ function run(envLocal) {
   if (envLocal !== undefined) writeFileSync(join(root, ".env.local"), envLocal);
   return spawnSync("bash", [join(root, "scripts", "check-env")], { encoding: "utf8" });
 }
-after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+after(() => {
+  for (const r of roots) rmSync(r, { recursive: true, force: true });
+});
 
 const valid = "DATABASE_URL=postgres://u:secret@localhost:5432/kb\nAPP_URL=http://localhost:3000\n";
 
 test("valid DATABASE_URL and APP_URL pass", () => {
   assert.equal(run(valid).status, 0);
-  assert.equal(run('DATABASE_URL="postgresql://u@h/db"\nAPP_URL="https://kb.example.com"\n').status, 0);
+  assert.equal(
+    run('DATABASE_URL="postgresql://u@h/db"\nAPP_URL="https://kb.example.com"\n').status,
+    0,
+  );
 });
 
 test("values are read like dotenv does", () => {

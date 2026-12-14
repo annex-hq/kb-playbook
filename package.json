@@ -6,13 +6,17 @@
     "build": "turbo build",
     "test": "turbo test && node --test scripts/*.test.mjs",
     "typecheck": "turbo typecheck",
-    "lint": "turbo lint && pnpm check:boundaries && pnpm check:process-env && pnpm check:docs",
+    "lint": "biome ci . && pnpm check:boundaries && pnpm check:docs && pnpm check:versions",
+    "format": "biome check --write .",
+    "prepare": "lefthook install",
     "check:boundaries": "node scripts/check-boundaries.mjs",
-    "check:process-env": "node scripts/check-process-env.mjs",
-    "check:docs": "node scripts/check-docs.mjs"
+    "check:docs": "node scripts/check-docs.mjs",
+    "check:versions": "node scripts/check-versions.mjs"
   },
   "devDependencies": {
-    "turbo": "^2.11.14",
-    "typescript": "^5.9.0"
+    "@biomejs/biome": "2.6.11",
+    "lefthook": "2.2.4",
+    "turbo": "2.11.14",
+    "typescript": "5.9.3"
   }
 }

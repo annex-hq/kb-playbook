@@ -13,7 +13,9 @@ function repoWith(source) {
   writeFileSync(join(root, "apps", "web", "src", "lib", "file.ts"), source);
   return root;
 }
-after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+after(() => {
+  for (const r of roots) rmSync(r, { recursive: true, force: true });
+});
 
 test("apps/web importing @annex-hq/database is reported as an error", () => {
   for (const source of [
