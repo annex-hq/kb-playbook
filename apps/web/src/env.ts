@@ -11,6 +11,8 @@ export function validateEnv(runtimeEnv: Record<string, string | undefined>) {
   return createEnv({
     server,
     runtimeEnv,
+    // Previews have no database and no variable: their build validates nothing.
+    skipValidation: runtimeEnv.VERCEL_ENV === "preview",
     emptyStringAsUndefined: true,
     onValidationError: (issues) => {
       const lines = issues.map(
