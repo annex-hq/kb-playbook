@@ -7,6 +7,7 @@ Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm
 - [configuration.md](configuration.md): deployment variables (`env.ts`, `.env.example`, `turbo.json`) and application settings.
 - [conventions.md](conventions.md): commits, branches, exact dependency versions, code quality gates and git hooks.
 - [deployment.md](deployment.md): Vercel and Neon hosting, the build command, variables per environment and how to reproduce a Vercel build locally.
+- [design-system.md](design-system.md): Tailwind tokens (colour roles, light and dark themes, contrast), the base components and the rule "role tokens only".
 - [persistence.md](persistence.md): migrations, `getDb()`, `createTestDb()` and the rules for schema changes.
 - [security.md](security.md): security headers sent on every response and the rate limiter usage rule.
 - [testing.md](testing.md): test levels, Vitest setup, the PGlite test database, the privacy and history test matrix and the rules `pnpm check:tests` enforces.

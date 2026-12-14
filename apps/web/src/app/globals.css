@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+/* Design tokens, named by role. Components use these roles only (see docs/design-system.md). */
+@theme static {
+  --color-*: initial;
+  --color-background: #fafaf9;
+  --color-surface: #ffffff;
+  --color-text: #1c1917;
+  --color-text-muted: #57534e;
+  --color-border: #e7e5e4;
+  --color-border-strong: #78716c;
+  --color-accent: #2563eb;
+  --color-accent-button: #2563eb;
+  --color-on-accent-button: #ffffff;
+  --color-danger: #b91c1c;
+  --color-danger-button: #b91c1c;
+  --color-success: #15803d;
+  --color-notice: #b45309;
+  --color-disabled: #a8a29e;
+
+  /* Button fills darkened 8% (hover) and 16% (active). */
+  --color-accent-button-hover: color-mix(in srgb, var(--color-accent-button), black 8%);
+  --color-accent-button-active: color-mix(in srgb, var(--color-accent-button), black 16%);
+  --color-danger-button-hover: color-mix(in srgb, var(--color-danger-button), black 8%);
+  --color-danger-button-active: color-mix(in srgb, var(--color-danger-button), black 16%);
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, monospace;
+
+  --text-sm: 14px;
+  --text-sm--line-height: 1.6;
+  --text-base: 16px;
+  --text-base--line-height: 1.6;
+  --text-xl: 20px;
+  --text-xl--line-height: 1.6;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 1.6;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 1.6;
+
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+
+  --spacing: 4px;
+
+  --radius-field: 6px;
+  --radius-card: 10px;
+  --radius-pill: 999px;
+
+  --breakpoint-*: initial;
+  --breakpoint-tablet: 640px;
+  --breakpoint-desktop: 1024px;
+
+  --container-reading: 72ch;
+}
+
+:root {
+  color-scheme: light;
+  --shadow-overlay: 0 4px 16px rgb(0 0 0 / 0.12);
+}
+
+/* Reads the variable at use time, so the dark theme can swap the shadow for a border. */
+@utility shadow-overlay {
+  box-shadow: var(--shadow-overlay);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-background: #0c0a09;
+  --color-surface: #1c1917;
+  --color-text: #fafaf9;
+  --color-text-muted: #a8a29e;
+  --color-border: #44403c;
+  --color-border-strong: #78716c;
+  --color-accent: #60a5fa;
+  --color-accent-button: #2563eb;
+  --color-on-accent-button: #ffffff;
+  --color-danger: #f87171;
+  --color-danger-button: #b91c1c;
+  --color-success: #4ade80;
+  --color-notice: #fbbf24;
+  --color-disabled: #78716c;
+  --shadow-overlay: 0 0 0 1px var(--color-border);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --color-background: #0c0a09;
+    --color-surface: #1c1917;
+    --color-text: #fafaf9;
+    --color-text-muted: #a8a29e;
+    --color-border: #44403c;
+    --color-border-strong: #78716c;
+    --color-accent: #60a5fa;
+    --color-accent-button: #2563eb;
+    --color-on-accent-button: #ffffff;
+    --color-danger: #f87171;
+    --color-danger-button: #b91c1c;
+    --color-success: #4ade80;
+    --color-notice: #fbbf24;
+    --color-disabled: #78716c;
+    --shadow-overlay: 0 0 0 1px var(--color-border);
+  }
+}
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+}
