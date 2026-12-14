@@ -31,6 +31,18 @@ Node comes from `.nvmrc`; pnpm from `corepack enable`.
 
 Agent plugins, skills, agents and MCP servers are declared in the `@toolmesh/agent-deck` configuration (`ai-plugin.json`) and pinned in its lockfile (`ai-plugin.lock.json`); none is installed outside it. Instructions to agents live in `AGENTS.md` or `CLAUDE.md`.
 
+## Configuration
+
+Deployment variables are read and validated in one `env.ts` (t3-env + zod); `process.env` appears nowhere else (Biome `noProcessEnv`). `.env.example` lists every variable; `.env.local` is never committed. A variable read at build time is also declared in `turbo.json` (`tasks.build.env`). Settings an admin can change live in a `settings` database table with a default in code, never in the environment: application name (default "Knowledge base", 60 characters max), invitation link validity (default 3 days), days before an entry is flagged not verified (default 180). Migrations apply only when `VERCEL_ENV=production`; previews and local builds touch no database. `IMPERSONATION_ENABLED` (boolean, default `false`, deployment variable only) and `SETUP_SECRET` (at least 24 characters, required in production) are declared by the tickets that use them.
+
+## Persistence
+
+Schema = numbered SQL files in `packages/database/migrations/` with `meta/_journal.json`. The `drizzle-orm` migrator applies them at production build only (`VERCEL_ENV=production`) before `next build`; a failing migration fails the build. Never `drizzle-kit push`, never a manual migration; an applied migration is never edited; migrations only add (no drop, no rename). Status values and the `slug` format are protected by SQL `CHECK` constraints. History is an append-only table. Tests apply the same files on in-memory PGlite.
+
+## Tests
+
+Vitest, one `test` script per package run by `turbo run test`, colocated `*.test.ts`, `maxWorkers: 2`, no `it.concurrent`. Test database: in-memory PGlite via `createTestDb` (`packages/database`), real migrations. Privacy is tested over 3 channels (service, API route handlers, MCP tools through an SDK client on `InMemoryTransport`) × identities (unauthenticated, another member, author, `read_only` token, deactivated member, admin, impersonating admin); every write is checked for a history line; stale updates are refused on every channel. Browser tests, when they exist, live in a separate `e2e/` package on a dedicated database, run on demand.
+
 <!-- agent-deck:skills:start -->
 ## Skills
 
