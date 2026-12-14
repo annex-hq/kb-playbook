@@ -37,6 +37,16 @@ test("a DATABASE_URL that is not a Postgres URL throws naming it", () => {
   );
 });
 
+test("SETUP_SECRET is optional outside production, at least 24 characters when set, required in production", () => {
+  expect(() => validateEnv(valid)).not.toThrow();
+  expect(() => validateEnv({ ...valid, SETUP_SECRET: "x".repeat(23) })).toThrow(/SETUP_SECRET/);
+  expect(validateEnv({ ...valid, SETUP_SECRET: "x".repeat(24) }).SETUP_SECRET).toBe("x".repeat(24));
+  expect(() => validateEnv({ ...valid, VERCEL_ENV: "production" })).toThrow(/SETUP_SECRET/);
+  expect(() =>
+    validateEnv({ ...valid, VERCEL_ENV: "production", SETUP_SECRET: "x".repeat(24) }),
+  ).not.toThrow();
+});
+
 test("a Vercel preview build validates nothing", () => {
   expect(() => validateEnv({ VERCEL_ENV: "preview" })).not.toThrow();
   expect(() => validateEnv({ VERCEL_ENV: "production" })).toThrow(/DATABASE_URL/);
