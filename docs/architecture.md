@@ -4,13 +4,13 @@ pnpm + Turborepo monorepo. Packages are scoped `@annex-hq/<name>`. Code and docu
 
 ## Structure
 
-| Path                  | Role                                                              |
-| --------------------- | ----------------------------------------------------------------- |
-| `apps/web`            | Next.js 16 App Router app: UI, API and the in-process MCP server  |
-| `packages/knowledge`  | Entries: visibility, permissions, history; every read and write   |
-| `packages/auth`       | Authentication and identity                                       |
-| `packages/database`   | Schema, `getDb()` and numbered SQL migrations; no product rule    |
-| `scripts/`            | Worktree setup, environment check, boundary and docs checks       |
+| Path                 | Role                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `apps/web`           | Next.js 16 App Router app: UI, API and the in-process MCP server                     |
+| `packages/knowledge` | Entries: visibility, permissions, history; every read and write                      |
+| `packages/auth`      | Authentication and identity                                                          |
+| `packages/database`  | Schema, `getDb()` and numbered SQL migrations; no product rule                       |
+| `scripts/`           | Worktree setup, environment check, boundary, docs, version and commit-message checks |
 
 Inside `apps/web/src`:
 
@@ -35,3 +35,7 @@ Imports go strictly downward.
 `pnpm check:boundaries` scans `apps/web` for imports of (and dependencies on) `@annex-hq/database` and fails on any. It runs in `pnpm lint`; its own test (`scripts/check-boundaries.test.mjs`) runs in `pnpm test`.
 
 `pnpm check:docs` fails when a `docs/*.md` file is not linked from `docs/README.md`. It runs in `pnpm lint`; its test (`scripts/check-docs.test.mjs`) runs in `pnpm test`.
+
+`pnpm check:versions` fails when a `package.json` holds a `^` or `~` range. It runs in `pnpm lint`; its test (`scripts/check-versions.test.mjs`) runs in `pnpm test`.
+
+`scripts/check-commit-msg.mjs` is the Conventional Commits check run by the `commit-msg` hook; its test runs in `pnpm test`. See [conventions.md](conventions.md).
