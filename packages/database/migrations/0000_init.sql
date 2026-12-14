@@ -1,0 +1,1 @@
+-- Empty first migration: it proves the mechanism and creates no table.

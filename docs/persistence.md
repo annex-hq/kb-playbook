@@ -1,0 +1,34 @@
+# Persistence
+
+Postgres on Neon, accessed with Drizzle. Everything lives in `packages/database`; only `packages/knowledge` and `packages/auth` call it (see [architecture.md](architecture.md)).
+
+## Pieces
+
+| Piece                                           | Role                                                                                                                                                                                   |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getDb()` (`src/client.ts`)                     | The application database: Neon serverless driver, created on first call, shared afterwards. Reads `DATABASE_URL` through `src/env.ts`.                                                 |
+| `migrations/`                                   | Numbered SQL files (`0000_init.sql`, `0001_….sql`, …) and `meta/_journal.json`, one entry per file.                                                                                    |
+| `migrate(url)` (`src/migrate.ts`)               | Applies, in journal order, the migrations the database has not recorded, with the `drizzle-orm` migrator over a plain `pg` TCP connection (works on Neon and on a local Postgres).     |
+| `pnpm --filter database migrate`                | Runs `migrate` on `DATABASE_URL` (the shell, else `.env.local`). The only way to migrate.                                                                                              |
+| `createTestDb()` (`@annex-hq/database/testing`) | An in-memory PGlite database with the same SQL files applied; `reset()` empties every table, `close()` frees it. Kept apart from the main entry so the application never loads PGlite. |
+
+The migrator records each applied file in `drizzle.__drizzle_migrations`; running it again applies nothing. The first migration is empty: it proves the mechanism and creates no table.
+
+## Rules
+
+- The schema is the SQL files. Never `drizzle-kit push`, never a manual migration.
+- A migration file is never edited once applied. A mistake is fixed by a new migration.
+- Migrations only add: no drop, no rename.
+- Every file has its journal entry and every entry its file; `src/journal.test.ts` fails when they disagree, and when numbering or naming (`NNNN_name`) breaks.
+- Status values and the `slug` format are protected by SQL `CHECK` constraints.
+- History is an append-only table.
+- Migrations apply at production build only (`VERCEL_ENV=production`) before `next build`; a failing migration fails the build. Previews and local builds touch no database.
+- Tests apply the same files on PGlite, never a hand-built schema.
+
+## Adding a migration
+
+Write the next numbered `.sql` file in `packages/database/migrations/`, add its entry to `meta/_journal.json` (`idx`, `version: "7"`, `when` as a larger millisecond timestamp than the previous entry, `tag` = file name without `.sql`, `breakpoints: true`), then run `pnpm --filter database test`.
+
+## Tests
+
+`pnpm --filter database test` (Vitest) covers `createTestDb` and `reset`, `migrate` run twice against a Postgres reached over TCP (PGlite behind `@electric-sql/pglite-socket`), the journal and SQL file consistency, `getDb` and the environment validation.
