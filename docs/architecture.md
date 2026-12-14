@@ -10,7 +10,7 @@ pnpm + Turborepo monorepo. Packages are scoped `@annex-hq/<name>`. Code and docu
 | `packages/knowledge`  | Entries: visibility, permissions, history; every read and write   |
 | `packages/auth`       | Authentication and identity                                       |
 | `packages/database`   | Schema, `getDb()` and numbered SQL migrations; no product rule    |
-| `scripts/`            | Worktree setup, environment check, boundary, process.env and docs checks     |
+| `scripts/`            | Worktree setup, environment check, boundary, env and docs checks  |
 
 Inside `apps/web/src`:
 
