@@ -37,3 +37,12 @@ export function safeEqual(a: string, b: string): boolean {
     createHash("sha256").update(b).digest(),
   );
 }
+
+export const API_TOKEN_PREFIX = "kb_";
+/** `kb_` followed by 32 random bytes as base64url (43 characters). */
+export const API_TOKEN_PATTERN = /^kb_[A-Za-z0-9_-]{43}$/;
+
+/** A personal API token: a recognisable prefix and 32 random bytes. */
+export function newApiToken(): string {
+  return `${API_TOKEN_PREFIX}${newToken()}`;
+}

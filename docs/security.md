@@ -1,6 +1,6 @@
 # Security
 
-The app is behind authentication and exposed to the internet: every response carries security headers, and attempts that can be guessed (sign-in, setup secret check, invitation acceptance) go through a rate limiter.
+The app is behind authentication and exposed to the internet: every response carries security headers, and attempts that can be guessed (sign-in, setup secret check, invitation acceptance, failed bearer tokens) go through a rate limiter.
 
 ## Headers
 
@@ -21,7 +21,7 @@ A feature that needs another origin (an image host, an API) widens the matching 
 
 `limit({ key, max, windowSeconds })` in `packages/auth` (`src/rate-limit.ts`) returns `{ allowed, retryAfterSeconds }`. It is a fixed window per key: the first call of a key starts the window, each call counts (refused ones included), and the first call after `windowSeconds` starts a new window. Counters live in the `rate_limits` Postgres table (one atomic upsert per call), so every serverless instance shares them. `createRateLimiter(db, clock)` builds the same limiter on any database and clock; tests use it with `createTestDb`.
 
-Usage rule: callers choose the key and the numbers. A key names the action and the thing attempted (`sign-in:<login>`, `setup-secret`), never a secret in clear. A caller that gets `allowed: false` refuses the attempt and sends the delay as `Retry-After`. Sign-in, the setup secret check and invitation acceptance must call `limit()` before checking the credential. `signInWithPassword` and `createFirstAdmin` do, with 5 attempts per 15 minutes (see [authentication.md](authentication.md)).
+Usage rule: callers choose the key and the numbers. A key names the action and the thing attempted (`sign-in:<login>`, `setup-secret`), never a secret in clear. A caller that gets `allowed: false` refuses the attempt and sends the delay as `Retry-After`. Sign-in, the setup secret check and invitation acceptance must call `limit()` before checking the credential; failed bearer tokens are counted after the check, per client (`bearer:<clientKey>`, 10 per 15 minutes). `signInWithPassword` and `createFirstAdmin` do, with 5 attempts per 15 minutes (see [authentication.md](authentication.md)).
 
 ## Tests
 
