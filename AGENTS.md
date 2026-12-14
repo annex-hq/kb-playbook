@@ -29,7 +29,7 @@ Node comes from `.nvmrc`; pnpm from `corepack enable`.
 
 ## Agent tooling
 
-Agent plugins, skills, agents and MCP servers are declared in the `@toolmesh/agent-deck` configuration (`ai-plugin.json`) and pinned in its lockfile (`ai-plugin.lock.json`); none is installed outside it. Instructions to agents live in `AGENTS.md` or `CLAUDE.md`.
+Agent plugins, skills, agents and MCP servers are declared in the `@toolmesh/agent-deck` configuration and pinned in its lockfile; none is installed outside it. Instructions to agents live in `AGENTS.md` or `CLAUDE.md`.
 
 ## Configuration
 
