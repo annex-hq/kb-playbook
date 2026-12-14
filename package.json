@@ -6,8 +6,9 @@
     "build": "turbo build",
     "test": "turbo test && node --test scripts/*.test.mjs",
     "typecheck": "turbo typecheck",
-    "lint": "turbo lint && pnpm check:boundaries && pnpm check:docs",
+    "lint": "turbo lint && pnpm check:boundaries && pnpm check:process-env && pnpm check:docs",
     "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:process-env": "node scripts/check-process-env.mjs",
     "check:docs": "node scripts/check-docs.mjs"
   },
   "devDependencies": {
