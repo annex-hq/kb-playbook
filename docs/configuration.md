@@ -6,8 +6,8 @@ Two kinds of configuration, kept apart.
 
 Environment variables, set per environment in Vercel and locally in `.env.local` (gitignored, never committed).
 
-- Each application or package that needs variables has one `env.ts` (t3-env + zod). It reads `process.env`, validates it and exports a typed `env` object. `apps/web/src/env.ts` is the first.
-- `process.env` appears nowhere else: the Biome rule `noProcessEnv` (an error in `biome.json`, turned off for `apps/web/src/env.ts` alone) fails `pnpm lint` on any other read.
+- Each application or package that needs variables has one `env.ts` (t3-env + zod). It reads `process.env`, validates it and exports a typed `env` object. `apps/web/src/env.ts` and `packages/database/src/env.ts` (which reads `DATABASE_URL` for `getDb()` and the migration script).
+- `process.env` appears nowhere else: the Biome rule `noProcessEnv` (an error in `biome.json`, turned off for the `env.ts` files alone) fails `pnpm lint` on any other read.
 - Validation runs when the app or the build starts (`next.config.ts` imports `env.ts`). An invalid or missing variable stops it with an error that names the variable, never its value.
 - `.env.example` lists every variable, with a comment. A test (`apps/web/src/env.test.ts`) fails when it differs from the variables declared in `env.ts`.
 - A variable read at build time is also declared in `turbo.json` (`tasks.build.env`); the same test checks it.

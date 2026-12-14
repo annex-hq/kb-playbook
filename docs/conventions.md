@@ -19,7 +19,7 @@ Branch names start with `feat/`, `fix/` or `chore/`, then a short name.
 
 - TypeScript is strict in every package: each `tsconfig.json` extends `tsconfig.base.json` (`strict`, so no implicit `any`). `pnpm typecheck` runs it through Turborepo.
 - Biome (`biome.json`) is the only linter and formatter. `pnpm lint` runs `biome ci .` and the repository checks; `pnpm format` applies Biome's fixes.
-- The Biome rule `style/noProcessEnv` is an error: `process.env` is read only in a configuration module (`apps/web/src/env.ts`), which `biome.json` exempts for itself alone.
+- The Biome rule `style/noProcessEnv` is an error: `process.env` is read only in a configuration module (`apps/web/src/env.ts`, `packages/database/src/env.ts`), which `biome.json` exempts for themselves alone.
 
 ## Git hooks
 

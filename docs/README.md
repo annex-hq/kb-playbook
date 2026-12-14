@@ -5,6 +5,7 @@ Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm
 - [architecture.md](architecture.md): monorepo structure, layer rules and the checks that enforce them.
 - [configuration.md](configuration.md): deployment variables (`env.ts`, `.env.example`, `turbo.json`) and application settings.
 - [conventions.md](conventions.md): commits, branches, exact dependency versions, code quality gates and git hooks.
+- [persistence.md](persistence.md): migrations, `getDb()`, `createTestDb()` and the rules for schema changes.
 
 ## Update rule
 
