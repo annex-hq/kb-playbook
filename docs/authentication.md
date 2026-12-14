@@ -36,7 +36,7 @@ The token is 32 random bytes as base64url. Only its SHA-256 is stored: a databas
 
 ## Tokens
 
-A personal API token lets a member's tools call the API and the MCP with that member's rights. Its format is `kb_` followed by 32 random bytes as base64url (43 characters). The plaintext is returned by `createToken` and nowhere else; only its SHA-256 is stored, so a database leak gives no usable token. The `scope` is `full_access` or `read_only`; the entry features enforce `read_only`, `packages/auth` only carries it in `credential: { kind: "token", scope }`. A token cannot create or revoke tokens, and cannot change a factor or the password.
+A personal API token lets a member's tools call the API and the MCP with that member's rights. Its format is `kb_` followed by 32 random bytes as base64url (43 characters). The plaintext is returned by `createToken` and nowhere else; only its SHA-256 is stored, so a database leak gives no usable token. The `scope` is `full_access` or `read_only`; the entry features enforce `read_only`, `packages/auth` only carries it in `credential: { kind: "token", scope }`. A token cannot create or revoke tokens.
 
 `resolvePrincipal` reads `Authorization: Bearer <token>` (scheme in any case, one token, nothing else):
 
