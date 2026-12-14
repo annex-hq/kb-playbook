@@ -38,4 +38,6 @@ Imports go strictly downward.
 
 `pnpm check:versions` fails when a `package.json` holds a `^` or `~` range. It runs in `pnpm lint`; its test (`scripts/check-versions.test.mjs`) runs in `pnpm test`.
 
+`pnpm check:tests` fails when a package with a Vitest `test` script lacks `maxWorkers: 2` in its `vitest.config.ts`, or when a test file uses `.concurrent`. It runs in `pnpm lint`; its test (`scripts/check-tests.test.mjs`) runs in `pnpm test`. See [testing.md](testing.md).
+
 `scripts/check-commit-msg.mjs` is the Conventional Commits check run by the `commit-msg` hook; its test runs in `pnpm test`. See [conventions.md](conventions.md).
