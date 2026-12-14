@@ -1,0 +1,9 @@
+# Documentation
+
+Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm check:docs` fails when one is missing.
+
+- [architecture.md](architecture.md): monorepo structure, layer rules and the checks that enforce them.
+
+## Update rule
+
+A change that alters behaviour, structure, commands or a decision updates the documents that describe it, and this index, in the same change. Durable documentation states the present.
