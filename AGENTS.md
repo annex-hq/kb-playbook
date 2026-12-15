@@ -41,15 +41,15 @@ Authentication: opaque sessions (SHA-256 stored), `auth_*` tables separate from 
 
 ## Configuration
 
-Deployment variables are read and validated in one `env.ts` (t3-env + zod); `process.env` appears nowhere else (Biome `noProcessEnv`). `.env.example` lists every variable; `.env.local` is never committed. A variable read at build time is also declared in `turbo.json` (`tasks.build.env`). Settings an admin can change live in a `settings` database table with a default in code, never in the environment: application name (default "Knowledge base", 60 characters max), invitation link validity (default 3 days), days before an entry is flagged not verified (default 180). Migrations apply only when `VERCEL_ENV=production`; previews and local builds touch no database. `SETUP_SECRET` (at least 24 characters, required in production) authorizes the first account. `IMPERSONATION_ENABLED` (boolean, default `false`, deployment variable only) is declared by the ticket that uses it.
+Deployment variables are read and validated in one `env.ts` (t3-env + zod); `process.env` appears nowhere else (Biome `noProcessEnv`). `.env.example` lists every variable; `.env.local` is never committed. A variable read at build time is also declared in `turbo.json` (`tasks.build.env`). Settings an admin can change live in a `settings` database table with a default in code, never in the environment: application name (default "Knowledge base", 60 characters max), invitation link validity (default 3 days), days before an entry is flagged not verified (default 180). Each Vercel build applies migrations to the database of its own environment; local builds touch no database. `SETUP_SECRET` (at least 24 characters, required in production and staging) authorizes the first account. `IMPERSONATION_ENABLED` (boolean, default `false`, deployment variable only) is declared by the ticket that uses it.
 
 ## Hosting
 
-Vercel (Root Directory `apps/web`, build command in `apps/web/vercel.json`: production migrations then `next build`) + Neon. Production deploys from `main`; variables are entered in Vercel per environment, `.env.example` is the reference. Scheduled routes, if any, live under `/api/cron/*` and require `Authorization: Bearer $CRON_SECRET`. A failing Vercel build is reproduced locally before fixing.
+Vercel (Root Directory `apps/web`, build command in `apps/web/vercel.json`: migrations then `next build`) + Neon. `main` deploys to staging; `production` deploys to production and only moves by fast-forward to a commit of `main` checked on staging; no `develop`. One Neon database per environment, and one per non-draft pull request preview (`.github/workflows/preview.yml`), derived from staging, never from production. Variables are entered in Vercel per environment, `.env.example` is the reference; see `docs/deployment.md`. Scheduled routes, if any, live under `/api/cron/*` and require `Authorization: Bearer $CRON_SECRET`. A failing Vercel build is reproduced locally before fixing.
 
 ## Persistence
 
-Schema = numbered SQL files in `packages/database/migrations/` with `meta/_journal.json`. The `drizzle-orm` migrator applies them at production build only (`VERCEL_ENV=production`) before `next build`; a failing migration fails the build. Never `drizzle-kit push`, never a manual migration; an applied migration is never edited; migrations only add (no drop, no rename). Status values and the `slug` format are protected by SQL `CHECK` constraints. History is an append-only table. Tests apply the same files on in-memory PGlite.
+Schema = numbered SQL files in `packages/database/migrations/` with `meta/_journal.json`. The `drizzle-orm` migrator applies them in every Vercel build (staging, production, previews), each on its own environment's database, before `next build`; a failing migration fails the build. Never `drizzle-kit push`, never a manual migration; an applied migration is never edited; migrations only add (no drop, no rename). Status values and the `slug` format are protected by SQL `CHECK` constraints. History is an append-only table. Tests apply the same files on in-memory PGlite.
 
 Backup and restore: see `docs/runbook.md`; a restore drill is logged there before any real data.
 
@@ -59,7 +59,7 @@ Vitest, one `test` script per package run by `turbo run test`, colocated `*.test
 
 ## CI
 
-`.github/workflows/check.yml` on pull requests and pushes to `main` runs `pnpm test`, `pnpm typecheck`, `pnpm lint` with no secret; Node version from `.nvmrc`, pnpm from `packageManager`; actions pinned by major version, bumped through Renovate. `pnpm build` and end-to-end tests stay out of CI. Dependencies are exact versions with a lockfile; lint and format use Biome alone.
+`.github/workflows/check.yml` on pull requests to `main` and pushes to `main` and `production` runs `pnpm test`, `pnpm typecheck`, `pnpm lint` with no secret; Node version from `.nvmrc`, pnpm from `packageManager`; actions pinned by major version, bumped through Renovate. `pnpm build` and end-to-end tests stay out of CI. Dependencies are exact versions with a lockfile; lint and format use Biome alone.
 
 <!-- agent-deck:skills:start -->
 ## Skills

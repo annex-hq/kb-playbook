@@ -9,16 +9,16 @@ Environment variables, set per environment in Vercel and locally in `.env.local`
 - Each application or package that needs variables has one `env.ts` (t3-env + zod). It reads `process.env`, validates it and exports a typed `env` object. `apps/web/src/env.ts`, `packages/database/src/env.ts` (which reads `DATABASE_URL` for `getDb()` and the migration script, on first use through `getEnv()`, so that importing the package never needs a database) and `packages/auth/src/env.ts` (which reads `SETUP_SECRET`).
 - `process.env` appears nowhere else: the Biome rule `noProcessEnv` (an error in `biome.json`, turned off for the `env.ts` files alone) fails `pnpm lint` on any other read.
 - Validation runs when the app or the build starts (`next.config.ts` imports `env.ts`). An invalid or missing variable stops it with an error that names the variable, never its value.
-- On a Vercel preview (`VERCEL_ENV=preview`) validation is skipped: previews have no database and no variable (see [deployment.md](deployment.md)).
+- Every deployed environment validates: staging, previews and production all have a database (see [deployment.md](deployment.md)).
 - `.env.example` lists every variable, with a comment. A test (`apps/web/src/env.test.ts`) fails when it differs from the variables declared in `env.ts`.
 - A variable read at build time is also declared in `turbo.json` (`tasks.build.env`); the same test checks it.
 - `scripts/check-env` reports a missing or invalid `DATABASE_URL`, `APP_URL` or `SETUP_SECRET` in `.env.local` (names only), and `scripts/setup` copies `.env.local` from the main clone into each new worktree.
 
-| Variable       | Rule                                                                                                                                                                  |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL` | Postgres URL (`postgres://` or `postgresql://`), required                                                                                                             |
-| `APP_URL`      | Absolute `http(s)` URL of the deployment, required                                                                                                                    |
-| `SETUP_SECRET` | At least 24 characters; required when `VERCEL_ENV=production`, optional elsewhere. Authorizes creating the first account (see [authentication.md](authentication.md)) |
+| Variable       | Rule                                                                                                                                                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL` | Postgres URL (`postgres://` or `postgresql://`), required                                                                                                                                                                                                |
+| `APP_URL`      | Absolute `http(s)` URL of the deployment, required                                                                                                                                                                                                       |
+| `SETUP_SECRET` | At least 24 characters; required in production (`VERCEL_ENV=production`) and in staging (`VERCEL_ENV=preview` with `VERCEL_GIT_COMMIT_REF=main`), optional elsewhere. Authorizes creating the first account (see [authentication.md](authentication.md)) |
 
 A ticket that adds a variable updates `env.ts`, `.env.example`, `turbo.json` when it is read at build time, `scripts/check-env` when the variable is needed locally, and this table.
 

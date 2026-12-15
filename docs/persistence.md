@@ -24,7 +24,7 @@ The migrator records each applied file in `drizzle.__drizzle_migrations`; runnin
 - Every file has its journal entry and every entry its file; `src/journal.test.ts` fails when they disagree, and when numbering or naming (`NNNN_name`) breaks.
 - Status values and the `slug` format are protected by SQL `CHECK` constraints.
 - History is an append-only table.
-- Migrations apply at production build only (`VERCEL_ENV=production`) before `next build`; a failing migration fails the build. Previews and local builds touch no database.
+- Migrations apply in every Vercel build (staging, production, pull request previews) before `next build`, each on the database of its own environment; a failing migration fails the build. Local builds touch no database. A migration therefore runs on a preview database, then on staging after the merge, then on production after the promotion.
 - Tests apply the same files on PGlite, never a hand-built schema.
 
 ## Adding a migration

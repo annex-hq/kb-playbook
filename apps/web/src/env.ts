@@ -8,21 +8,27 @@ export const server = {
   SETUP_SECRET: z.string().min(24).optional(),
 };
 
+/** Staging is the Vercel Preview environment built from `main`; the other previews are pull requests. */
+function requiresSetupSecret(runtimeEnv: Record<string, string | undefined>) {
+  return (
+    runtimeEnv.VERCEL_ENV === "production" ||
+    (runtimeEnv.VERCEL_ENV === "preview" && runtimeEnv.VERCEL_GIT_COMMIT_REF === "main")
+  );
+}
+
 export function validateEnv(runtimeEnv: Record<string, string | undefined>) {
   return createEnv({
     server,
     runtimeEnv,
-    // Previews have no database and no variable: their build validates nothing.
-    skipValidation: runtimeEnv.VERCEL_ENV === "preview",
     emptyStringAsUndefined: true,
-    // The first account is created with this secret: a production deployment cannot go without it.
+    // The first account is created with this secret: production and staging (the Preview build of `main`) cannot go without it.
     createFinalSchema: (shape) =>
       z.object(shape).superRefine((value, ctx) => {
-        if (runtimeEnv.VERCEL_ENV === "production" && value.SETUP_SECRET === undefined) {
+        if (requiresSetupSecret(runtimeEnv) && value.SETUP_SECRET === undefined) {
           ctx.addIssue({
             code: "custom",
             path: ["SETUP_SECRET"],
-            message: "Required in production",
+            message: "Required in production and staging",
           });
         }
       }),

@@ -37,7 +37,7 @@ test("a DATABASE_URL that is not a Postgres URL throws naming it", () => {
   );
 });
 
-test("SETUP_SECRET is optional outside production, at least 24 characters when set, required in production", () => {
+test("SETUP_SECRET is optional outside production and staging, at least 24 characters when set, required in production", () => {
   expect(() => validateEnv(valid)).not.toThrow();
   expect(() => validateEnv({ ...valid, SETUP_SECRET: "x".repeat(23) })).toThrow(/SETUP_SECRET/);
   expect(validateEnv({ ...valid, SETUP_SECRET: "x".repeat(24) }).SETUP_SECRET).toBe("x".repeat(24));
@@ -47,8 +47,18 @@ test("SETUP_SECRET is optional outside production, at least 24 characters when s
   ).not.toThrow();
 });
 
-test("a Vercel preview build validates nothing", () => {
-  expect(() => validateEnv({ VERCEL_ENV: "preview" })).not.toThrow();
+test("staging (the Preview build of main) requires SETUP_SECRET, a pull request preview does not", () => {
+  const staging = { ...valid, VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: "main" };
+  expect(() => validateEnv(staging)).toThrow(/SETUP_SECRET/);
+  expect(() => validateEnv({ ...staging, SETUP_SECRET: "x".repeat(24) })).not.toThrow();
+  expect(() => validateEnv({ ...valid, VERCEL_ENV: "preview" })).not.toThrow();
+  expect(() =>
+    validateEnv({ ...valid, VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: "feat/47-x" }),
+  ).not.toThrow();
+});
+
+test("every deployed environment validates its variables: a preview without a database fails", () => {
+  expect(() => validateEnv({ VERCEL_ENV: "preview" })).toThrow(/DATABASE_URL/);
   expect(() => validateEnv({ VERCEL_ENV: "production" })).toThrow(/DATABASE_URL/);
 });
 
