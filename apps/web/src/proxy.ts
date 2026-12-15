@@ -15,5 +15,5 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Static assets and the crawler file are not pages; `/api` and `/mcp` authenticate by bearer token,
   // never by the session cookie, and answer 401 themselves.
-  matcher: ["/((?!_next/|api/|mcp/|favicon.ico|robots.txt).*)"],
+  matcher: ["/((?!_next/|api(?:/|$)|mcp(?:/|$)|favicon.ico|robots.txt).*)"],
 };

@@ -56,6 +56,7 @@ describe("proxy", () => {
     const pattern = new RegExp(`^${config.matcher[0]}$`);
     expect(pattern.test("/mcp/consult")).toBe(false);
     expect(pattern.test("/api/entries")).toBe(false);
+    expect(pattern.test("/mcp")).toBe(false);
     expect(pattern.test("/mcpx")).toBe(true);
   });
 });

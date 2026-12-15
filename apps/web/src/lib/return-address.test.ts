@@ -16,6 +16,8 @@ describe("safeReturnAddress", () => {
     ["a backslash trick", "/\\evil.test"],
     ["a backslash further in", "/a\\..\\evil.test"],
     ["a tab hiding a second slash", "/\t/evil.test"],
+    ["a dot segment hiding a second slash", "/.//evil.test"],
+    ["a parent segment hiding a second slash", "/a/..//evil.test"],
     ["a line break", "/a\nb"],
     ["a relative path", "entries"],
     ["a javascript URL", "javascript:alert(1)"],

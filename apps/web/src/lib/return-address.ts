@@ -14,6 +14,8 @@ export function safeReturnAddress(value: unknown): string {
   try {
     const url = new URL(value, BASE);
     if (url.origin !== BASE) return HOME;
+    // Dot segments can leave a leading `//` (`/.//host`), which a browser reads as another site.
+    if (url.pathname.startsWith("//")) return HOME;
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return HOME;
