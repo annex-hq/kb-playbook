@@ -1,5 +1,5 @@
-import { env } from "./env.ts";
+import { getEnv } from "./env.ts";
 import { migrate } from "./migrate.ts";
 
-await migrate(env.DATABASE_URL);
+await migrate(getEnv().DATABASE_URL);
 console.log("Migrations applied.");
