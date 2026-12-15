@@ -45,6 +45,20 @@ A personal API token lets a member's tools call the API and the MCP with that me
 - When a header is supplied, the cookie is ignored: an invalid bearer with a valid cookie is anonymous. `requirePrincipal` never reads the cookie on `api` and `mcp`.
 - Every failed bearer counts against `bearer:<clientKey>` (the channel passes the client address). `BEARER_FAILURE_LIMIT` is 10 failures per 15 minutes; the next one throws `RateLimitedError`. Valid tokens are not counted. A call without `clientKey` shares one `unknown` key.
 
+## Screens
+
+The screens live in `apps/web/src/app/(auth)`; their text is in `apps/web/src/messages/en.ts`. Forms follow [design-system.md](design-system.md): a label per field, the error under its field, focus on the first field in error after a submit. Behaviour is in `auth-actions.ts` (server actions on injected services); `actions.ts` binds it to `packages/auth` and Next.
+
+| Screen     | Behaviour                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/setup`   | Fields: setup secret, login, display name, password, confirmation. Answers "Page not found" as soon as an account exists (`setupIsOpen`). A wrong secret shows "The setup secret is incorrect" under the secret field and creates nothing; repeated failures show "Too many attempts, try again later". A short password or a different confirmation is refused before the service. On success the new admin is signed in and lands on `/`. |
+| `/sign-in` | Fields: login, password. A wrong login and a wrong password both show "Login or password is incorrect". Repeated failures show "Too many attempts, try again later". No recovery link. On success the member goes to the `next` address, else `/`.                                                                                                                                                                                          |
+| Sign out   | A button in the navigation of the signed-in layout: revokes the session of the cookie, clears the cookie and goes to `/sign-in`. The old cookie no longer opens a page.                                                                                                                                                                                                                                                                     |
+
+`next` goes through `safeReturnAddress` (`apps/web/src/lib/return-address.ts`): only a path of this application is kept; `//host`, `https://…`, backslashes and control characters give `/`.
+
+Protection: `apps/web/src/proxy.ts` resolves the principal from the cookie and, through `guardRedirect` (`lib/guard.ts`), sends every request except `/setup` and `/sign-in` to `/sign-in?next=<its path>` when nobody is signed in. `/api/*` and `/mcp/*` are outside it: they use bearer tokens and answer 401 themselves. The `(app)` layout checks again and renders the full bar; the `(auth)` layout renders the reduced bar (logo only). `getPrincipal()` (`lib/principal.ts`) resolves the principal once per request, for server components.
+
 ## Rules
 
 - Password: at least 12 characters (`PASSWORD_MIN_LENGTH`), no composition rule. argon2id with 19 MiB, 2 passes, 1 lane.
@@ -57,4 +71,4 @@ A personal API token lets a member's tools call the API and the MCP with that me
 
 ## Tests
 
-`packages/auth/src/service.test.ts` runs the session services and `tokens.test.ts` the token services and the bearer resolution on `createTestDb` with a controlled clock; `env.test.ts` covers `SETUP_SECRET`. See [testing.md](testing.md).
+`packages/auth/src/service.test.ts` runs the session services and `tokens.test.ts` the token services and the bearer resolution on `createTestDb` with a controlled clock; `env.test.ts` covers `SETUP_SECRET`. The screens are tested in `apps/web/src/app/(auth)` (actions on `createTestDb`, forms with Testing Library and axe) and in `apps/web/src/lib` and `proxy.test.ts` (return address, guard, principal, proxy). See [testing.md](testing.md).

@@ -7,6 +7,7 @@ export {
   resolvePrincipal,
   revokeSession,
   revokeToken,
+  setupIsOpen,
   signInWithPassword,
 } from "./default.ts";
 export {

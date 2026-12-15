@@ -98,6 +98,32 @@ describe("AppShell", () => {
   });
 });
 
+describe("AppShell sign-out slot", () => {
+  it("shows the slot in the bar and in the drawer, and nothing without it", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <AppShell signOut={<button type="button">Sign out</button>}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    expect(
+      within(screen.getByRole("banner")).getAllByRole("button", { name: "Sign out" }),
+    ).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    expect(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Sign out" }),
+    ).toBeInTheDocument();
+    unmount();
+
+    render(
+      <AppShell>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+  });
+});
+
 describe("NavDrawer", () => {
   it("opens from the menu button and closes with Escape, returning focus to the button", async () => {
     const user = userEvent.setup();
@@ -172,14 +198,13 @@ describe("NavDrawer links", () => {
 });
 
 describe("RootLayout", () => {
-  it("sets the language and wraps the page in the shell", () => {
+  it("sets the language and renders the page", () => {
     const html = renderToStaticMarkup(
       <RootLayout>
         <h1>Page</h1>
       </RootLayout>,
     );
     expect(html).toContain('<html lang="en">');
-    expect(html).toContain("<header");
-    expect(html).toContain('<main id="main"');
+    expect(html).toContain("<h1>Page</h1>");
   });
 });

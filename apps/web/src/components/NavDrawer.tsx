@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button } from "./Button";
 import type { NavLink } from "./navigation";
 
@@ -9,12 +9,14 @@ export interface NavDrawerProps {
   menuLabel: string;
   closeLabel: string;
   navLabel: string;
+  /** Rendered after the links (the sign-out action). */
+  footer?: ReactNode;
 }
 
 const FOCUSABLE = "a[href], button:not([disabled])";
 
 /** Menu button and full-screen drawer, below 1024 px. Escape closes it and focus returns to the button. */
-export function NavDrawer({ links, menuLabel, closeLabel, navLabel }: NavDrawerProps) {
+export function NavDrawer({ links, menuLabel, closeLabel, navLabel, footer }: NavDrawerProps) {
   const [open, setOpen] = useState(false);
   const drawerId = useId();
   const menuRef = useRef<HTMLButtonElement>(null);
@@ -92,6 +94,7 @@ export function NavDrawer({ links, menuLabel, closeLabel, navLabel }: NavDrawerP
               ))}
             </ul>
           </nav>
+          {footer}
         </div>
       ) : null}
     </div>
