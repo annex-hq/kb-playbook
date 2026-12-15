@@ -87,6 +87,12 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     return { token, expiresAt };
   }
 
+  /** Whether the first account can still be created: true while no account exists. */
+  async function setupIsOpen(_principal: Principal): Promise<boolean> {
+    const [existing] = await db.select({ id: users.id }).from(users).limit(1);
+    return existing === undefined;
+  }
+
   /**
    * Creates the first account, an `admin`. Answers only while no account exists. The secret check counts
    * as an attempt of the rate limiter; a wrong secret creates nothing.
@@ -259,6 +265,7 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
   const { createToken, listTokens, revokeToken } = tokens;
 
   return {
+    setupIsOpen,
     createFirstAdmin,
     signInWithPassword,
     createSession,
@@ -275,6 +282,7 @@ function validateLogin(value: string): string {
   if (!LOGIN_PATTERN.test(value)) {
     throw new ValidationError(
       "Login must be 3 to 40 characters among lowercase letters, digits, '.', '_' and '-'",
+      ["login"],
     );
   }
   return value;
@@ -285,14 +293,18 @@ function validateDisplayName(value: string): string {
   // Code points, as the SQL `char_length` counts them.
   const length = [...name].length;
   if (length < 1 || length > DISPLAY_NAME_MAX_LENGTH) {
-    throw new ValidationError(`Display name must be 1 to ${DISPLAY_NAME_MAX_LENGTH} characters`);
+    throw new ValidationError(`Display name must be 1 to ${DISPLAY_NAME_MAX_LENGTH} characters`, [
+      "displayName",
+    ]);
   }
   return name;
 }
 
 function validatePassword(value: string): string {
   if (value.length < PASSWORD_MIN_LENGTH) {
-    throw new ValidationError(`Password must be at least ${PASSWORD_MIN_LENGTH} characters`);
+    throw new ValidationError(`Password must be at least ${PASSWORD_MIN_LENGTH} characters`, [
+      "password",
+    ]);
   }
   return value;
 }
@@ -300,9 +312,9 @@ function validatePassword(value: string): string {
 function mapUniqueViolation(error: unknown): unknown {
   switch (constraintOf(error)) {
     case "users_display_name_unique":
-      return new ValidationError("Display name is already taken");
+      return new ValidationError("Display name is already taken", ["displayName"]);
     case "auth_credentials_login_key":
-      return new ValidationError("Login is already taken");
+      return new ValidationError("Login is already taken", ["login"]);
     default:
       return error;
   }

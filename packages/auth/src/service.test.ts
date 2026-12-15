@@ -143,6 +143,14 @@ describe("createFirstAdmin", () => {
     await expect(auth.createFirstAdmin(anonymous, admin)).resolves.toBeDefined();
   });
 
+  test("a validation error names the field it is about", async () => {
+    const field = async (input: Partial<typeof admin>) =>
+      auth.createFirstAdmin(anonymous, { ...admin, ...input }).catch((error) => error.fields[0]);
+    expect(await field({ login: "A" })).toBe("login");
+    expect(await field({ displayName: "" })).toBe("displayName");
+    expect(await field({ password: "short" })).toBe("password");
+  });
+
   describe("input rules", () => {
     test.each([
       ["2 characters", "ab", false],
@@ -181,6 +189,19 @@ describe("createFirstAdmin", () => {
       await auth.createFirstAdmin(anonymous, { ...admin, displayName: `  ${"a".repeat(60)}  ` });
       expect((await db.select().from(users))[0]?.displayName).toBe("a".repeat(60));
     });
+  });
+});
+
+describe("setupIsOpen", () => {
+  test("is true on an empty database and false once an account exists", async () => {
+    expect(await auth.setupIsOpen(anonymous)).toBe(true);
+    await auth.createFirstAdmin(anonymous, admin);
+    expect(await auth.setupIsOpen(anonymous)).toBe(false);
+  });
+
+  test("does not count an attempt", async () => {
+    for (let i = 0; i <= ATTEMPT_LIMIT.max; i++) await auth.setupIsOpen(anonymous);
+    await expect(auth.createFirstAdmin(anonymous, admin)).resolves.toBeDefined();
   });
 });
 

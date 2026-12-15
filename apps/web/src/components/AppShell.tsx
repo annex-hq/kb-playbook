@@ -11,6 +11,8 @@ export interface AppShellProps {
   banner?: ReactNode;
   /** Logo only, for signed-out pages. */
   reduced?: boolean;
+  /** The sign-out form of a signed-in member, shown in the bar and in the drawer. */
+  signOut?: ReactNode;
 }
 
 const linkClass =
@@ -22,6 +24,7 @@ export function AppShell({
   title = messages.homeTitle,
   banner,
   reduced = false,
+  signOut,
 }: AppShellProps) {
   return (
     <>
@@ -54,11 +57,13 @@ export function AppShell({
                   ))}
                 </ul>
               </nav>
+              {signOut ? <div className="hidden desktop:block">{signOut}</div> : null}
               <NavDrawer
                 links={navLinks}
                 menuLabel={messages.menu}
                 closeLabel={messages.closeMenu}
                 navLabel={messages.drawerNavigation}
+                footer={signOut}
               />
             </>
           )}

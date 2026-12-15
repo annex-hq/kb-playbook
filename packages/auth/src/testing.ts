@@ -6,12 +6,14 @@ import { createRateLimiter } from "./rate-limit.ts";
 import { createAuth } from "./service.ts";
 
 /**
- * The authentication services on an in-memory test database, with helpers to create members and
- * tokens. For tests of channels that cannot import `@annex-hq/database`.
+ * The authentication services on an in-memory PGlite database with the real migrations, its own
+ * rate limiter and `setupSecret`, with helpers to create members and tokens. For the tests of
+ * channels (the interface, the API) that must not reach the database themselves. `reset()` empties
+ * every table.
  */
-export async function createTestAuth() {
+export async function createTestAuth(options: { setupSecret?: string } = {}) {
   const { db, reset, close } = await createTestDb();
-  const auth = createAuth({ db, limit: createRateLimiter(db), setupSecret: undefined });
+  const auth = createAuth({ db, limit: createRateLimiter(db), setupSecret: options.setupSecret });
 
   async function newMember(displayName: string, profile: "member" | "admin" = "member") {
     const [user] = await db
