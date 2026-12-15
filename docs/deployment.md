@@ -46,7 +46,7 @@ GitHub secrets: `NEON_API_KEY`, `VERCEL_TOKEN`. GitHub variables: `NEON_PROJECT_
 
 Done once, by the owner, before the first deployment of this model:
 
-1. Create the Neon project for staging (default branch: the staging database; no copy of production data).
+1. Create the Neon project for staging (default branch: the staging database, database `neondb` and role `neondb_owner`, the defaults of the preview workflow; no copy of production data).
 2. In Vercel, set the production branch to `production`; register the staging `DATABASE_URL`, `APP_URL` and `SETUP_SECRET` for the `main` branch of the Preview environment; keep the production values in the Production environment only.
 3. In GitHub, create `production` from `main` (`git push origin main:production`) and forbid force pushes and deletions on `main` and `production`.
 4. In GitHub, add the secrets and variables of the previews section.
