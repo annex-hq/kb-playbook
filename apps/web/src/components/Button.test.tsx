@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Button, type ButtonVariant } from "./Button";
 
 describe("Button", () => {
+  it("is a Client Component, so Server Components can render it (it owns an onClick handler)", () => {
+    const source = readFileSync("src/components/Button.tsx", "utf8");
+    expect(source).toMatch(/^"use client";/);
+  });
+
   it.each<ButtonVariant>(["primary", "secondary", "destructive", "link"])(
     "renders the %s variant with an accessible name",
     (variant) => {
