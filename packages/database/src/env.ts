@@ -20,4 +20,10 @@ export function validateEnv(runtimeEnv: Record<string, string | undefined>) {
   });
 }
 
-export const env = validateEnv(process.env);
+let cached: ReturnType<typeof validateEnv> | undefined;
+
+/** The validated variables, read on first use so that importing the package (a build collecting routes) needs no database. */
+export function getEnv() {
+  cached ??= validateEnv(process.env);
+  return cached;
+}
