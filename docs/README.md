@@ -4,7 +4,7 @@ Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm
 
 - [architecture.md](architecture.md): monorepo structure, layer rules and the checks that enforce them.
 - [adr/README.md](adr/README.md): index of the architecture decision records.
-- [authentication.md](authentication.md): the authentication tables and services (sessions, sign-in, first admin, personal API tokens and bearer authentication), the cookie, the rate limit and the errors.
+- [authentication.md](authentication.md): the authentication tables and services (sessions, sign-in, first admin, personal API tokens and bearer authentication), the setup, sign-in and sign-out screens and the page guard, the cookie, the rate limit and the errors.
 - [business-layer.md](business-layer.md): the `Principal` every service receives first, `requireMember` and the authentication and forbidden errors.
 - [ci.md](ci.md): the GitHub Actions workflow, what it runs and the rules it follows.
 - [configuration.md](configuration.md): deployment variables (`env.ts`, `.env.example`, `turbo.json`) and application settings.

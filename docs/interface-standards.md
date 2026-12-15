@@ -31,7 +31,7 @@ Interface text comes from the translation files in `apps/web/src/messages/` (tod
 
 ## Layout
 
-`AppShell` (`apps/web/src/components/AppShell.tsx`) is the frame rendered by the root layout `apps/web/src/app/layout.tsx`:
+`AppShell` (`apps/web/src/components/AppShell.tsx`) is the frame rendered by the `(app)` layout `apps/web/src/app/(app)/layout.tsx` (signed-in pages; the `(auth)` layout shows the logo only):
 
 - a skip link, then an optional `banner` slot above the top bar (used later by the impersonation banner);
 - the top bar: logo, screen title (`title`) and the navigation. From 1024 px the links sit in the bar; below, a menu button opens a full-screen drawer (`NavDrawer`) holding the same links. `reduced` shows the logo only, for signed-out pages;

@@ -11,6 +11,8 @@ function auth() {
   return instance;
 }
 
+export const setupIsOpen: ReturnType<typeof createAuth>["setupIsOpen"] = (...args) =>
+  auth().setupIsOpen(...args);
 export const createFirstAdmin: ReturnType<typeof createAuth>["createFirstAdmin"] = (...args) =>
   auth().createFirstAdmin(...args);
 export const signInWithPassword: ReturnType<typeof createAuth>["signInWithPassword"] = (...args) =>
