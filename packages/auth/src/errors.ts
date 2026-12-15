@@ -25,11 +25,17 @@ export class NotFoundError extends Error {
   }
 }
 
-/** The input breaks a rule of the service. Its message is safe to show. Channels map it to 400. */
+/**
+ * The input breaks a rule of the service. Its message is safe to show; `fields` names the invalid
+ * fields when they are known. The interface maps it to 400, the API to 422.
+ */
 export class ValidationError extends Error {
   override name = "ValidationError";
 
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly fields: readonly string[] = [],
+  ) {
     super(message);
   }
 }

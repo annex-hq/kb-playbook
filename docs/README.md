@@ -2,6 +2,7 @@
 
 Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm check:docs` fails when one is missing.
 
+- [api.md](api.md): the REST API conventions (surfaces, bearer-only authentication, `withApi`, error table, pagination), the OpenAPI specification and how to add a route.
 - [architecture.md](architecture.md): monorepo structure, layer rules and the checks that enforce them.
 - [adr/README.md](adr/README.md): index of the architecture decision records.
 - [authentication.md](authentication.md): the authentication tables and services (sessions, sign-in, first admin, personal API tokens and bearer authentication), the cookie, the rate limit and the errors.

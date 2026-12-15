@@ -20,4 +20,4 @@ Defined in `packages/auth/src/principal.ts`, pure types and helpers with no data
 
 ## Errors
 
-`AuthenticationError` and `ForbiddenError` (`packages/auth/src/errors.ts`) are what services throw. Each channel maps them: `AuthenticationError` to 401, `ForbiddenError` to 403.
+`AuthenticationError` and `ForbiddenError` (`packages/auth/src/errors.ts`) are what services throw. Each channel maps them: `AuthenticationError` to 401, `ForbiddenError` to 403. The API's mapping, with the other typed errors (`NotFoundError`, `ValidationError`, `ConflictError`), is in [api.md](api.md).

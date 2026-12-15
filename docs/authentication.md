@@ -53,7 +53,7 @@ A personal API token lets a member's tools call the API and the MCP with that me
 
 ## Errors
 
-`AuthenticationError` (401), `InvalidCredentialsError` (a 401), `ForbiddenError` (403), `NotFoundError` (404), `ValidationError` (400, safe to show), `RateLimitedError` (429 with `Retry-After`). Channels map them; the services never decide a status.
+`AuthenticationError` (401), `InvalidCredentialsError` (a 401), `ForbiddenError` (403), `NotFoundError` (404), `ValidationError` (safe to show; carries the invalid `fields` when known; 400 on the interface, 422 on the API), `RateLimitedError` (429 with `Retry-After`). Channels map them; the services never decide a status.
 
 ## Tests
 
