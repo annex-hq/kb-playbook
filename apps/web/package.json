@@ -13,6 +13,7 @@
   "dependencies": {
     "@annex-hq/auth": "workspace:*",
     "@annex-hq/knowledge": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@t3-oss/env-nextjs": "0.13.11",
     "@tailwindcss/postcss": "4.3.5",
     "next": "16.5.1",
