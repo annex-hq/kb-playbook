@@ -9,13 +9,14 @@
 
 ## Levels
 
-| Level       | What it covers                                                                                | Example                                                                           |
-| ----------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Unit        | A pure function, no I/O                                                                       | `packages/database/src/env.test.ts` (`validateEnv`)                               |
-| Component   | A React component rendered with Testing Library and `user-event` (keyboard, accessible names) | `apps/web/src/components/Button.test.tsx`                                         |
-| Integration | Code against the real schema on in-memory PGlite                                              | `packages/database/src/testing.test.ts` (reads and writes through `createTestDb`) |
-| Integration | The authentication services against the real schema                                           | `packages/auth/src/service.test.ts` (`createAuth` on `createTestDb`)              |
-| Integration | The rate limiter against the real schema                                                      | `packages/auth/src/rate-limit.test.ts` (`createRateLimiter` on `createTestDb`)    |
+| Level       | What it covers                                                                                | Example                                                                                            |
+| ----------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Unit        | A pure function, no I/O                                                                       | `packages/database/src/env.test.ts` (`validateEnv`)                                                |
+| Component   | A React component rendered with Testing Library and `user-event` (keyboard, accessible names) | `apps/web/src/components/Button.test.tsx`                                                          |
+| Integration | Code against the real schema on in-memory PGlite                                              | `packages/database/src/testing.test.ts` (reads and writes through `createTestDb`)                  |
+| Integration | The authentication services against the real schema                                           | `packages/auth/src/service.test.ts` (`createAuth` on `createTestDb`)                               |
+| Integration | An API route handler with real bearer authentication                                          | `apps/web/src/app/api/openapi.json/route.test.ts` (`createTestAuth` from `@annex-hq/auth/testing`) |
+| Integration | The rate limiter against the real schema                                                      | `packages/auth/src/rate-limit.test.ts` (`createRateLimiter` on `createTestDb`)                     |
 
 Component tests start with `// @vitest-environment jsdom`; the other tests of `apps/web` run in Node. Accessibility is checked with `axe-core` run on the rendered component (see [interface-standards.md](interface-standards.md)). `apps/web/vitest.setup.ts` loads the `jest-dom` matchers and unmounts after each test.
 
@@ -24,6 +25,8 @@ There are no browser tests. A separate `e2e/` package (Playwright, dedicated non
 ## Test database
 
 `createTestDb()` (`@annex-hq/database/testing`) returns an in-memory PGlite database with the real migration files applied, plus `reset()` (empties every table) and `close()`. See [persistence.md](persistence.md).
+
+`@annex-hq/auth/testing` (`createTestAuth()`) builds the authentication services on `createTestDb` with helpers (`newMember`, `newMemberWithToken`, `deactivate`), for channel tests in `apps/web`, which cannot import `@annex-hq/database`; the test replaces `requirePrincipal` of `@annex-hq/auth` with the one it returns (`vi.mock`). The OpenAPI document is checked by `@seriousme/openapi-schema-validator`.
 
 ## Privacy and history tests
 

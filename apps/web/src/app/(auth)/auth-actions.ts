@@ -84,7 +84,7 @@ export function createAuthActions({
         return { errors: { setupSecret: messages.tooManyAttempts }, values };
       }
       if (error instanceof ValidationError) {
-        return { errors: { [error.field ?? "setupSecret"]: error.message }, values };
+        return { errors: { [error.fields[0] ?? "setupSecret"]: error.message }, values };
       }
       throw error;
     }

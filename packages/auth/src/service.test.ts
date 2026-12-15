@@ -145,7 +145,7 @@ describe("createFirstAdmin", () => {
 
   test("a validation error names the field it is about", async () => {
     const field = async (input: Partial<typeof admin>) =>
-      auth.createFirstAdmin(anonymous, { ...admin, ...input }).catch((error) => error.field);
+      auth.createFirstAdmin(anonymous, { ...admin, ...input }).catch((error) => error.fields[0]);
     expect(await field({ login: "A" })).toBe("login");
     expect(await field({ displayName: "" })).toBe("displayName");
     expect(await field({ password: "short" })).toBe("password");
