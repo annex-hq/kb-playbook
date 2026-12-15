@@ -63,7 +63,7 @@ Protection: `apps/web/src/proxy.ts` resolves the principal from the cookie and, 
 
 - Password: at least 12 characters (`PASSWORD_MIN_LENGTH`), no composition rule. argon2id with 19 MiB, 2 passes, 1 lane.
 - Rate limit: `ATTEMPT_LIMIT` is 5 attempts per 15 minutes, per login for sign-in and for the setup secret check. Every call counts, successful or not, and the limiter is called before the credential is checked; a refused call throws `RateLimitedError` carrying `retryAfterSeconds`. See [security.md](security.md).
-- `SETUP_SECRET`: at least 24 characters, required in production and staging declared in `apps/web/src/env.ts` and `packages/auth/src/env.ts`. See [configuration.md](configuration.md).
+- `SETUP_SECRET`: at least 24 characters, required in production and staging, declared in `apps/web/src/env.ts` and `packages/auth/src/env.ts`. See [configuration.md](configuration.md).
 
 ## Errors
 
