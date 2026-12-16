@@ -5,6 +5,8 @@ import { securityHeaders } from "./src/security-headers.ts";
 
 export default function config(phase: string): NextConfig {
   return {
+    agentRules: false, // agent instructions are written by the project, not by `next dev`
+    experimental: { agentUpgrade: false },
     transpilePackages: ["@annex-hq/knowledge", "@annex-hq/auth"],
     headers: async () => [
       {
