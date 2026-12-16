@@ -2,6 +2,7 @@ import {
   anonymous,
   sessionCookie as buildSessionCookie,
   type createAuth,
+  DISPLAY_NAME_MAX_LENGTH,
   ForbiddenError,
   InvalidCredentialsError,
   NotFoundError,
@@ -9,11 +10,12 @@ import {
   RateLimitedError,
   SESSION_COOKIE_NAME,
   type sessionCookie,
+  TakenError,
   ValidationError,
 } from "@annex-hq/auth";
 import { safeReturnAddress } from "../../lib/return-address";
 import { messages } from "../../messages/en";
-import type { FormState, SetupField, SignInField } from "./form-state";
+import type { AcceptState, FormState, SetupField, SignInField } from "./form-state";
 
 /** A form state, or where to go next (`redirect`), or the page does not exist (`notFound`). */
 export type Outcome<Field extends string> =
@@ -21,7 +23,11 @@ export type Outcome<Field extends string> =
 
 type Auth = Pick<
   ReturnType<typeof createAuth>,
-  "createFirstAdmin" | "signInWithPassword" | "revokeSession" | "resolvePrincipal"
+  | "createFirstAdmin"
+  | "signInWithPassword"
+  | "revokeSession"
+  | "resolvePrincipal"
+  | "acceptInvitation"
 >;
 
 /** The part of the cookie store the actions use; Next's `cookies()` fits it. */
@@ -36,16 +42,31 @@ const text = (data: FormData, name: string) => {
   return typeof value === "string" ? value : "";
 };
 
-/** The setup, sign-in and sign-out behaviour of the screens, on injected services and cookie store. */
+/** The errors of a new password and its confirmation, refused before any service. */
+function newPasswordErrors(data: FormData) {
+  const password = text(data, "password");
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return { password: messages.passwordTooShort(PASSWORD_MIN_LENGTH) };
+  }
+  if (password !== text(data, "passwordConfirmation")) {
+    return { passwordConfirmation: messages.passwordsDoNotMatch };
+  }
+  return undefined;
+}
+
+/** The setup, sign-in, sign-out and invitation acceptance behaviour of the screens, on injected services and cookie store. */
 export function createAuthActions({
   auth,
   cookies,
   secure,
+  clientKey = async () => undefined,
 }: {
   auth: Auth;
   cookies: () => Promise<CookieJar>;
   /** The cookie is `secure` when the deployment is served over HTTPS. */
   secure: boolean;
+  /** The client address, for the rate limit of invitation acceptance. */
+  clientKey?: () => Promise<string | undefined>;
 }) {
   async function startSession(session: { token: string; expiresAt: Date }) {
     (await cookies()).set(buildSessionCookie(session, { production: secure }));
@@ -59,13 +80,8 @@ export function createAuthActions({
       password: text(data, "password"),
     };
     const values = { login: input.login, displayName: input.displayName };
-    const errors: FormState<SetupField>["errors"] = {};
-    if (input.password.length < PASSWORD_MIN_LENGTH) {
-      errors.password = messages.passwordTooShort(PASSWORD_MIN_LENGTH);
-    } else if (input.password !== text(data, "passwordConfirmation")) {
-      errors.passwordConfirmation = messages.passwordsDoNotMatch;
-    }
-    if (Object.keys(errors).length > 0) return { errors, values };
+    const errors = newPasswordErrors(data);
+    if (errors) return { errors, values };
 
     try {
       await auth.createFirstAdmin(anonymous, input);
@@ -126,5 +142,51 @@ export function createAuthActions({
     return { redirect: "/sign-in" };
   }
 
-  return { setup, signIn, signOut };
+  /** Creates the invitee's account and signs them in, in place of any previous session. */
+  async function accept(data: FormData): Promise<AcceptState | { redirect: string }> {
+    const input = {
+      token: text(data, "token"),
+      login: text(data, "login").trim(),
+      displayName: text(data, "displayName"),
+      password: text(data, "password"),
+    };
+    const values = { login: input.login, displayName: input.displayName };
+    const errors = newPasswordErrors(data);
+    if (errors) return { errors, values };
+
+    try {
+      const session = await auth.acceptInvitation(anonymous, {
+        ...input,
+        clientKey: await clientKey(),
+      });
+      await signOut();
+      await startSession(session);
+      return { redirect: "/" };
+    } catch (error) {
+      if (error instanceof RateLimitedError) {
+        return { errors: { login: messages.tooManyAttempts }, values };
+      }
+      if (!(error instanceof ValidationError)) throw error;
+      const taken = error instanceof TakenError;
+      switch (error.fields[0]) {
+        case "token":
+          return { errors: {}, values: {}, linkInvalid: true };
+        case "login":
+          return {
+            errors: { login: taken ? messages.loginTaken : messages.loginInvalid },
+            values,
+          };
+        case "displayName": {
+          const message = taken
+            ? messages.nameTaken
+            : messages.displayNameInvalid(DISPLAY_NAME_MAX_LENGTH);
+          return { errors: { displayName: message }, values };
+        }
+        default:
+          throw error;
+      }
+    }
+  }
+
+  return { setup, signIn, signOut, accept };
 }

@@ -1,8 +1,10 @@
 export {
+  acceptInvitation,
   createFirstAdmin,
   createInvitation,
   createSession,
   createToken,
+  invitationIsValid,
   listInvitations,
   listTokens,
   requirePrincipal,
@@ -19,6 +21,7 @@ export {
   InvalidCredentialsError,
   NotFoundError,
   RateLimitedError,
+  TakenError,
   ValidationError,
 } from "./errors.ts";
 export type { InvitationSummary } from "./invitations.ts";
@@ -39,6 +42,7 @@ export {
   ATTEMPT_LIMIT,
   BEARER_FAILURE_LIMIT,
   createAuth,
+  DISPLAY_NAME_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   SESSION_COOKIE_NAME,
   SESSION_LIFETIME_SECONDS,

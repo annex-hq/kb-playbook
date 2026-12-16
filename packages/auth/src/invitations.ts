@@ -20,6 +20,22 @@ export type InvitationSummary = {
   expiresAt: Date;
 };
 
+/** Neither used, revoked nor expired at `now`. */
+const pendingAt = (now: Date) =>
+  and(
+    isNull(authInvitations.usedAt),
+    isNull(authInvitations.revokedAt),
+    gt(authInvitations.expiresAt, now),
+  );
+
+/** The pending invitation of the link `token`. */
+export const pendingInvitationOf = (token: string, now: Date) =>
+  and(eq(authInvitations.tokenHash, sha256Hex(token)), pendingAt(now));
+
+/** One error for an unknown, malformed, used, expired and revoked link. */
+export const invalidInvitation = () =>
+  new ValidationError("This invitation is no longer valid", ["token"]);
+
 type Dependencies = {
   db: PgDatabase<PgQueryResultHKT>;
   clock: () => Date;
@@ -30,13 +46,19 @@ export function createInvitations({ db, clock }: Dependencies) {
     await db.insert(authEvents).values({ kind, userId, createdAt: clock() });
   }
 
-  /** Neither used, revoked nor expired. */
-  const pending = () =>
-    and(
-      isNull(authInvitations.usedAt),
-      isNull(authInvitations.revokedAt),
-      gt(authInvitations.expiresAt, clock()),
-    );
+  const pending = () => pendingAt(clock());
+
+  /** Whether the link `token` can still be accepted. Counts no attempt. */
+  async function invitationIsValid(
+    _principal: Principal,
+    input: { token: string },
+  ): Promise<boolean> {
+    const [row] = await db
+      .select({ id: authInvitations.id })
+      .from(authInvitations)
+      .where(pendingInvitationOf(input.token, clock()));
+    return row !== undefined;
+  }
 
   /** Creates an invitation and returns its link token, which is never stored nor returned again. */
   async function createInvitation(
@@ -104,5 +126,5 @@ export function createInvitations({ db, clock }: Dependencies) {
     if (!existing) throw new NotFoundError();
   }
 
-  return { createInvitation, listInvitations, revokeInvitation };
+  return { createInvitation, listInvitations, revokeInvitation, invitationIsValid };
 }

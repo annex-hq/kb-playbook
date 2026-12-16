@@ -9,6 +9,7 @@ import {
 } from "@annex-hq/auth";
 import { ConflictError } from "@annex-hq/knowledge";
 import { z } from "zod";
+import { clientKey } from "../client-key";
 
 /** `consult` is read-only whatever the token and shows active entries only; `manage` is a member's own maintenance surface. */
 export type ApiSurface = "consult" | "manage";
@@ -65,11 +66,6 @@ export function toErrorResponse(error: unknown): Response {
   return errorResponse(500, "internal_error", "Internal error");
 }
 
-function clientKey(request: Request): string | undefined {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip")?.trim() || undefined;
-}
-
 function assertMayCall(surface: ApiSurface, method: string, principal: MemberPrincipal) {
   if (SAFE_METHODS.has(method)) return;
   if (surface === "consult") throw new ForbiddenError("This surface is read-only");
@@ -95,7 +91,7 @@ export function withApi<Params = Record<string, string>>({
       const principal = await requirePrincipal({
         surface: "api",
         authorization: request.headers.get("authorization") ?? undefined,
-        clientKey: clientKey(request),
+        clientKey: clientKey(request.headers),
       });
       assertMayCall(surface, request.method, principal);
       return await handler({

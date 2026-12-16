@@ -47,6 +47,13 @@ export const messages = {
   revokeInvitationTitle: "Revoke this invitation?",
   revokeInvitationBody: "Its link will stop working.",
   cancel: "Cancel",
+  invitationTitle: "Create your account",
+  invitationSubmit: "Create the account",
+  invitationInvalid: "This invitation is no longer valid. Ask an admin for a new one.",
+  loginTaken: "This login is already taken",
+  nameTaken: "This name is already taken",
+  loginInvalid: "Use 3 to 40 lowercase letters, digits, '.', '_' or '-'",
+  displayNameInvalid: (max: number) => `Use 1 to ${max} characters`,
 } as const;
 
 export type Messages = typeof messages;

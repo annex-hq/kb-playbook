@@ -40,6 +40,9 @@ export class ValidationError extends Error {
   }
 }
 
+/** A `ValidationError` for a value another account already has. */
+export class TakenError extends ValidationError {}
+
 /** Too many attempts. Channels map it to 429 with `Retry-After: retryAfterSeconds`. */
 export class RateLimitedError extends Error {
   override name = "RateLimitedError";

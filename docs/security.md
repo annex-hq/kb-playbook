@@ -21,7 +21,11 @@ A feature that needs another origin (an image host, an API) widens the matching 
 
 `limit({ key, max, windowSeconds })` in `packages/auth` (`src/rate-limit.ts`) returns `{ allowed, retryAfterSeconds }`. It is a fixed window per key: the first call of a key starts the window, each call counts (refused ones included), and the first call after `windowSeconds` starts a new window. Counters live in the `rate_limits` Postgres table (one atomic upsert per call), so every serverless instance shares them. `createRateLimiter(db, clock)` builds the same limiter on any database and clock; tests use it with `createTestDb`.
 
-Usage rule: callers choose the key and the numbers. A key names the action and the thing attempted (`sign-in:<login>`, `setup-secret`), never a secret in clear. A caller that gets `allowed: false` refuses the attempt and sends the delay as `Retry-After`. Sign-in, the setup secret check and invitation acceptance must call `limit()` before checking the credential; failed bearer tokens are counted after the check, per client (`bearer:<clientKey>`, 10 per 15 minutes). `signInWithPassword` and `createFirstAdmin` do, with 5 attempts per 15 minutes (see [authentication.md](authentication.md)).
+Usage rule: callers choose the key and the numbers. A key names the action and the thing attempted (`sign-in:<login>`, `setup-secret`), never a secret in clear. A caller that gets `allowed: false` refuses the attempt and sends the delay as `Retry-After`. Sign-in, the setup secret check and invitation acceptance must call `limit()` before checking the credential; failed bearer tokens are counted after the check, per client (`bearer:<clientKey>`, 10 per 15 minutes). `signInWithPassword`, `createFirstAdmin` and `acceptInvitation` (`invitation:<client address>`) do, with 5 attempts per 15 minutes (see [authentication.md](authentication.md)).
+
+## Tokens in links
+
+An invitation link carries its token in the path, so `next dev` does not log `/invitation/…` requests (`logging` in `apps/web/next.config.ts`). The form sends the token in its data, never as a bound action argument.
 
 ## Tests
 

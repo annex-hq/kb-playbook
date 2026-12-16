@@ -1,9 +1,22 @@
-import { authEvents, authInvitations, users } from "@annex-hq/database";
+import {
+  authCredentials,
+  authEvents,
+  authInvitations,
+  authSessions,
+  users,
+} from "@annex-hq/database";
 import { createTestDb } from "@annex-hq/database/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { sha256Hex } from "./crypto.ts";
-import { AuthenticationError, ForbiddenError, NotFoundError, ValidationError } from "./errors.ts";
+import {
+  AuthenticationError,
+  ForbiddenError,
+  NotFoundError,
+  RateLimitedError,
+  TakenError,
+  ValidationError,
+} from "./errors.ts";
 import { anonymous, type MemberPrincipal, type Principal, type Profile } from "./principal.ts";
 import { createRateLimiter } from "./rate-limit.ts";
 import { createAuth } from "./service.ts";
@@ -227,5 +240,150 @@ describe("rights", () => {
       const { id } = await auth.createInvitation(ada, {});
       await call(ada, id);
     });
+  });
+});
+
+describe("acceptInvitation", () => {
+  const invitee = {
+    login: "grace",
+    displayName: "  Grace  ",
+    password: "correct horse battery",
+    clientKey: "203.0.113.1",
+  };
+  const accept = (token: string, overrides: Partial<typeof invitee> = {}) =>
+    auth.acceptInvitation(anonymous, { ...invitee, ...overrides, token });
+  const isValid = (token: string) => auth.invitationIsValid(anonymous, { token });
+  const written = async () => [
+    await db.select().from(users),
+    await db.select().from(authCredentials),
+    await db.select().from(authSessions),
+    await db.select().from(authInvitations),
+    await events(),
+  ];
+  const failure = (promise: Promise<unknown>) =>
+    promise.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+  test("creates the account with the invitation's profile, a session and a journal line", async () => {
+    const ada = await newAdmin();
+    const { id, token } = await auth.createInvitation(ada, { profile: "admin" });
+    now = new Date(start + day);
+
+    const session = await accept(token);
+
+    const principal = await auth.resolvePrincipal({ cookie: session.token });
+    expect(principal).toMatchObject({
+      kind: "member",
+      member: { displayName: "Grace", profile: "admin" },
+    });
+    const userId = principal.kind === "member" ? principal.member.userId : "";
+    const [row] = await db.select().from(authInvitations).where(eq(authInvitations.id, id));
+    expect(row).toMatchObject({ usedAt: now, usedBy: userId });
+    expect((await events()).at(-1)).toEqual(["invitation_accepted", userId]);
+    await expect(
+      auth.signInWithPassword(anonymous, { login: "grace", password: invitee.password }),
+    ).resolves.toMatchObject({ token: expect.any(String) });
+  });
+
+  test.each(["unknown", "malformed", "used", "expired", "revoked"])(
+    "gives the one error for an %s link and writes nothing",
+    async (kind) => {
+      const ada = await newAdmin();
+      const created = await auth.createInvitation(ada, {});
+      let { token } = created;
+      if (kind === "unknown") token = "A".repeat(43);
+      if (kind === "malformed") token = "not a token!";
+      if (kind === "used") await accept(token, { login: "first", displayName: "First" });
+      if (kind === "revoked") await auth.revokeInvitation(ada, { id: created.id });
+      if (kind === "expired") now = created.expiresAt;
+      const before = await written();
+
+      expect(await isValid(token)).toBe(false);
+      const error = await failure(accept(token));
+      expect(error).toBeInstanceOf(ValidationError);
+      expect(error).toMatchObject({
+        message: "This invitation is no longer valid",
+        fields: ["token"],
+      });
+      expect(await written()).toEqual(before);
+    },
+  );
+
+  test("checking the validity of a link counts no attempt", async () => {
+    const { token } = await auth.createInvitation(await newAdmin(), {});
+    for (let i = 0; i < 10; i++) expect(await isValid(token)).toBe(true);
+    await expect(accept(token)).resolves.toBeDefined();
+  });
+
+  test("creates one account for two simultaneous submissions", async () => {
+    const { token } = await auth.createInvitation(await newAdmin(), {});
+
+    const results = await Promise.allSettled([
+      accept(token),
+      accept(token, { login: "linus", displayName: "Linus" }),
+    ]);
+
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({
+      reason: { fields: ["token"] },
+    });
+    expect(await db.select().from(users)).toHaveLength(2);
+    expect(await db.select().from(authSessions)).toHaveLength(1);
+  });
+
+  test.each([
+    ["login", { login: "taken", displayName: "Grace" }],
+    ["displayName", { login: "grace", displayName: "aDA" }],
+  ])("refuses a taken %s, writes nothing and keeps the link", async (field, input) => {
+    const ada = await newAdmin();
+    await db
+      .insert(authCredentials)
+      .values({ userId: ada.member.userId, login: "taken", passwordHash: "x" });
+    const { token } = await auth.createInvitation(ada, {});
+    const before = await written();
+
+    const error = await failure(accept(token, input));
+
+    expect(error).toBeInstanceOf(TakenError);
+    expect(error).toMatchObject({ fields: [field] });
+    expect(await written()).toEqual(before);
+    await expect(accept(token)).resolves.toBeDefined();
+  });
+
+  test.each([
+    ["login", { login: "Grace Hopper" }],
+    ["displayName", { displayName: "g".repeat(61) }],
+    ["password", { password: "short" }],
+  ])("refuses an invalid %s, writes nothing and keeps the link", async (field, input) => {
+    const { token } = await auth.createInvitation(await newAdmin(), {});
+    const before = await written();
+
+    await expect(accept(token, input)).rejects.toMatchObject({ fields: [field] });
+
+    expect(await written()).toEqual(before);
+    expect(await isValid(token)).toBe(true);
+  });
+
+  test("accepts a link whose issuer is deactivated", async () => {
+    const ada = await newAdmin();
+    const { token } = await auth.createInvitation(ada, {});
+    await db.update(users).set({ active: false }).where(eq(users.id, ada.member.userId));
+    expect(await isValid(token)).toBe(true);
+    await expect(accept(token)).resolves.toBeDefined();
+  });
+
+  test("refuses the sixth attempt of a client in 15 minutes before checking the link", async () => {
+    const { token } = await auth.createInvitation(await newAdmin(), {});
+    for (let i = 0; i < 5; i++) {
+      await expect(accept("unknown")).rejects.toBeInstanceOf(ValidationError);
+    }
+    // An unknown link is not told apart: the limiter answers first.
+    await expect(accept("unknown")).rejects.toBeInstanceOf(RateLimitedError);
+    await expect(accept(token)).rejects.toBeInstanceOf(RateLimitedError);
+    expect(await isValid(token)).toBe(true);
+    // Another client has its own count.
+    await expect(accept(token, { clientKey: "203.0.113.2" })).resolves.toBeDefined();
   });
 });

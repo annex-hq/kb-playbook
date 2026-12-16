@@ -1,4 +1,10 @@
-import { authCredentials, authEvents, authSessions, users } from "@annex-hq/database";
+import {
+  authCredentials,
+  authEvents,
+  authInvitations,
+  authSessions,
+  users,
+} from "@annex-hq/database";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import {
@@ -15,9 +21,10 @@ import {
   InvalidCredentialsError,
   NotFoundError,
   RateLimitedError,
+  TakenError,
   ValidationError,
 } from "./errors.ts";
-import { createInvitations } from "./invitations.ts";
+import { createInvitations, invalidInvitation, pendingInvitationOf } from "./invitations.ts";
 import type { MemberPrincipal, Principal, Profile } from "./principal.ts";
 import { anonymous, requireMember } from "./principal.ts";
 import type { RateLimit, RateLimitResult } from "./rate-limit.ts";
@@ -78,11 +85,15 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     if (!result.allowed) throw new RateLimitedError(result.retryAfterSeconds);
   }
 
-  async function openSession(userId: string): Promise<Session> {
+  /** `on` is the transaction the session belongs to, if any. */
+  async function openSession(
+    userId: string,
+    on: PgDatabase<PgQueryResultHKT> = db,
+  ): Promise<Session> {
     const token = newToken();
     const now = clock();
     const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_SECONDS * 1000);
-    await db
+    await on
       .insert(authSessions)
       .values({ tokenHash: sha256Hex(token), userId, expiresAt, createdAt: now });
     return { token, expiresAt };
@@ -267,6 +278,58 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
 
   const invitations = createInvitations({ db, clock });
 
+  /**
+   * Creates the account of an invitee, with the invitation's profile, and opens its session. Counts
+   * an attempt of `clientKey` before the link is checked.
+   */
+  async function acceptInvitation(
+    principal: Principal,
+    input: {
+      token: string;
+      login: string;
+      displayName: string;
+      password: string;
+      /** Identifies the client for the rate limit, e.g. its IP address. */
+      clientKey?: string | undefined;
+    },
+  ): Promise<Session> {
+    await attempt(`invitation:${(input.clientKey ?? "unknown").slice(0, 80)}`);
+    if (!(await invitations.invitationIsValid(principal, input))) throw invalidInvitation();
+
+    const login = validateLogin(input.login);
+    const displayName = validateDisplayName(input.displayName);
+    const passwordHash = await hashPassword(validatePassword(input.password));
+
+    try {
+      return await db.transaction(async (tx) => {
+        const now = clock();
+        // Of two concurrent calls, only one finds the invitation still pending.
+        const [invitation] = await tx
+          .update(authInvitations)
+          .set({ usedAt: now })
+          .where(pendingInvitationOf(input.token, now))
+          .returning({ id: authInvitations.id, profile: authInvitations.profile });
+        if (!invitation) throw invalidInvitation();
+        const [user] = await tx
+          .insert(users)
+          .values({ displayName, profile: invitation.profile, createdAt: now })
+          .returning({ id: users.id });
+        if (!user) throw new Error("users insert returned no row");
+        await tx.insert(authCredentials).values({ userId: user.id, login, passwordHash });
+        await tx
+          .update(authInvitations)
+          .set({ usedBy: user.id })
+          .where(eq(authInvitations.id, invitation.id));
+        await tx
+          .insert(authEvents)
+          .values({ kind: "invitation_accepted", userId: user.id, createdAt: now });
+        return openSession(user.id, tx);
+      });
+    } catch (error) {
+      throw mapUniqueViolation(error);
+    }
+  }
+
   return {
     setupIsOpen,
     createFirstAdmin,
@@ -279,6 +342,7 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     listTokens,
     revokeToken,
     ...invitations,
+    acceptInvitation,
   };
 }
 
@@ -316,9 +380,9 @@ function validatePassword(value: string): string {
 function mapUniqueViolation(error: unknown): unknown {
   switch (constraintOf(error)) {
     case "users_display_name_unique":
-      return new ValidationError("Display name is already taken", ["displayName"]);
+      return new TakenError("Display name is already taken", ["displayName"]);
     case "auth_credentials_login_key":
-      return new ValidationError("Login is already taken", ["login"]);
+      return new TakenError("Login is already taken", ["login"]);
     default:
       return error;
   }

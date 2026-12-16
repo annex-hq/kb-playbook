@@ -1,17 +1,19 @@
 "use server";
 
 import * as auth from "@annex-hq/auth";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { env } from "../../env";
+import { clientKey } from "../../lib/client-key";
 import { createAuthActions, type Outcome } from "./auth-actions";
-import type { FormState, SetupField, SignInField } from "./form-state";
+import type { AcceptState, FormState, SetupField, SignInField } from "./form-state";
 
 const actions = () =>
   createAuthActions({
     auth,
     cookies,
     secure: new URL(env.APP_URL).protocol === "https:",
+    clientKey: async () => clientKey(await headers()),
   });
 
 function finish<Field extends string>(outcome: Outcome<Field>): FormState<Field> {
@@ -32,6 +34,16 @@ export async function signInAction(
   data: FormData,
 ): Promise<FormState<SignInField>> {
   return finish(await actions().signIn(data));
+}
+
+// The token comes in the form data, which Next's development log does not print.
+export async function acceptInvitationAction(
+  _state: AcceptState,
+  data: FormData,
+): Promise<AcceptState> {
+  const outcome = await actions().accept(data);
+  if ("redirect" in outcome) redirect(outcome.redirect);
+  return outcome;
 }
 
 export async function signOutAction(): Promise<void> {
