@@ -1,0 +1,79 @@
+name: preview
+
+# One Neon branch and one Vercel deployment per non-draft pull request to main.
+# The Neon project is the staging project: a preview database is never derived from production.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, closed]
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+  NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+  VERCEL_ORG_ID: ${{ vars.VERCEL_TEAM_ID }}
+  VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+  PREVIEW_HOST: ${{ vars.VERCEL_PROJECT_NAME }}-pr-${{ github.event.pull_request.number }}.vercel.app
+  NEON_BRANCH: preview/pr-${{ github.event.pull_request.number }}
+  VERCEL_CLI: vercel@69.2.0
+
+jobs:
+  deploy:
+    # No preview for a draft, nor for a fork (no secrets).
+    if: >-
+      github.event.action != 'closed'
+      && !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: neondatabase/create-branch-action@v6
+        id: neon
+        with:
+          project_id: ${{ env.NEON_PROJECT_ID }}
+          branch_name: ${{ env.NEON_BRANCH }}
+          api_key: ${{ env.NEON_API_KEY }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Deploy
+        env:
+          DATABASE_URL: ${{ steps.neon.outputs.db_url }}
+        run: |
+          echo "::add-mask::$DATABASE_URL"
+          app_url="https://$PREVIEW_HOST"
+          deployment="$(npx --yes "$VERCEL_CLI" deploy \
+            --target preview --scope "$VERCEL_ORG_ID" \
+            --build-env DATABASE_URL="$DATABASE_URL" --build-env APP_URL="$app_url" \
+            --env DATABASE_URL="$DATABASE_URL" --env APP_URL="$app_url" \
+            --meta pullRequest="${{ github.event.pull_request.number }}")"
+          npx --yes "$VERCEL_CLI" alias set "$deployment" "$PREVIEW_HOST" --scope "$VERCEL_ORG_ID"
+          echo "APP_URL=$app_url" >> "$GITHUB_ENV"
+      - name: Comment the preview URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --edit-last --create-if-none \
+            --body "Preview deployed at $APP_URL"
+
+  cleanup:
+    if: >-
+      github.event.action == 'closed'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: neondatabase/delete-branch-action@v3
+        with:
+          project_id: ${{ env.NEON_PROJECT_ID }}
+          branch: ${{ env.NEON_BRANCH }}
+          api_key: ${{ env.NEON_API_KEY }}
+      - name: Remove the alias
+        run: npx --yes "$VERCEL_CLI" alias rm "$PREVIEW_HOST" --yes --scope "$VERCEL_ORG_ID" || true

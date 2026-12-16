@@ -7,16 +7,16 @@ Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm
 - [adr/README.md](adr/README.md): index of the architecture decision records.
 - [authentication.md](authentication.md): the authentication tables and services (sessions, sign-in, first admin, personal API tokens and bearer authentication), the setup, sign-in and sign-out screens and the page guard, the cookie, the rate limit and the errors.
 - [business-layer.md](business-layer.md): the `Principal` every service receives first, `requireMember` and the authentication and forbidden errors.
-- [ci.md](ci.md): the GitHub Actions workflow, what it runs and the rules it follows.
+- [ci.md](ci.md): the check workflow, what it runs, the branches it covers and the rules it follows.
 - [configuration.md](configuration.md): deployment variables (`env.ts`, `.env.example`, `turbo.json`) and application settings.
 - [conventions.md](conventions.md): commits, branches, exact dependency versions, code quality gates and git hooks.
 - [dependencies.md](dependencies.md): Renovate cadence, the owner who reviews update pull requests and the merge rule.
-- [deployment.md](deployment.md): Vercel and Neon hosting, the build command, variables per environment and how to reproduce a Vercel build locally.
+- [deployment.md](deployment.md): Vercel and Neon hosting, branches and environments, the build command, the preview workflow, the setup actions, the promotion to production and how to reproduce a Vercel build locally.
 - [design-system.md](design-system.md): Tailwind tokens (colour roles, light and dark themes, contrast), the base components and the rule "role tokens only".
 - [interface-standards.md](interface-standards.md): accessibility, performance, SEO, mobile-first and strings standards, and the app shell layout.
 - [mcp.md](mcp.md): the MCP server (`/mcp/consult` and `/mcp/manage`), bearer-only authentication, the tool registry and how to connect a client.
 - [persistence.md](persistence.md): migrations, `getDb()`, `createTestDb()` and the rules for schema changes.
-- [runbook.md](runbook.md): the Neon plan and point-in-time restore window, how to restore, the `verify-restore` check and the restore drill log.
+- [runbook.md](runbook.md): the Neon plan and point-in-time restore window, how to restore, the `verify-restore` check, the restore drill log, the promotion to production and the rollback.
 - [security.md](security.md): security headers sent on every response and the rate limiter usage rule.
 - [testing.md](testing.md): test levels, Vitest setup, the PGlite test database, the privacy and history test matrix and the rules `pnpm check:tests` enforces.
 

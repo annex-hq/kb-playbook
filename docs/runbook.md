@@ -1,6 +1,6 @@
 # Runbook
 
-Operating the production database. There is no on-call: the backup is Neon's point-in-time restore, played by the owner.
+Operating the production deployment and its database. There is no on-call: the backup is Neon's point-in-time restore, played by the owner.
 
 ## Backup
 
@@ -39,3 +39,18 @@ A drill is played once, before the first real entry. Each line: date, restore in
 
 | Date | Restore instant | `verify-restore` | Admin sign-in | Played by |
 | ---- | --------------- | ---------------- | ------------- | --------- |
+
+## Promote to production
+
+Production changes only when `production` is fast-forwarded to a commit of `main`.
+
+1. Check the commit on staging (the deployment of `main`): the migrations applied, the feature works.
+2. `git fetch origin && git push origin <sha>:production`. The push is refused when `<sha>` is not a descendant of `production`: nothing is forced. The Vercel build of `production` applies the migrations to the production database, then deploys.
+
+## Roll back
+
+Migrations only add, so the previous code runs on the migrated schema.
+
+1. In Vercel, promote the previous production deployment (Instant Rollback, or `vercel rollback`). Production serves it at once.
+2. Fix forward: revert the faulty commit on `main` through a pull request, check it on staging, then promote it as above. `production` is never reset.
+3. For damaged data, restore the database as described above.

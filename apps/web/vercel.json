@@ -1,4 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "if [ \"$VERCEL_ENV\" = production ]; then pnpm --filter @annex-hq/database migrate; fi && pnpm build"
+  "buildCommand": "pnpm --filter @annex-hq/database migrate && pnpm build",
+  "git": {
+    "deploymentEnabled": {
+      "main": true,
+      "production": true,
+      "**": false
+    }
+  }
 }

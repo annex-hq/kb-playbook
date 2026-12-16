@@ -7,7 +7,6 @@ import { env } from "../../env";
 import { createAuthActions, type Outcome } from "./auth-actions";
 import type { FormState, SetupField, SignInField } from "./form-state";
 
-// Built on first use: a preview build validates no variable, so `APP_URL` is undefined while Next collects page data.
 const actions = () =>
   createAuthActions({
     auth,
