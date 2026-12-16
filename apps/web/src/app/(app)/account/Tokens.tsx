@@ -13,7 +13,7 @@ import { createTokenAction, revokeTokenAction } from "./actions";
 /** Create a token, see its plaintext once, and the active tokens with their revocation. */
 export function Tokens({ tokens }: { tokens: TokenSummary[] }) {
   const [token, setToken] = useState<string>();
-  const [failure, setFailure] = useState<{ error: string; name: string }>();
+  const [failure, setFailure] = useState<{ error: string; name: string; scope: string }>();
   const [copied, setCopied] = useState(false);
   const [creating, startCreating] = useTransition();
   /** The token whose revocation waits for a confirmation. */
@@ -34,7 +34,12 @@ export function Tokens({ tokens }: { tokens: TokenSummary[] }) {
       const created = await createTokenAction(data);
       setCopied(false);
       if ("error" in created) {
-        setFailure({ error: created.error, name: String(data.get("name") ?? "") });
+        // React resets the form after its action: what was chosen comes back as the default.
+        setFailure({
+          error: created.error,
+          name: String(data.get("name") ?? ""),
+          scope: String(data.get("scope") ?? ""),
+        });
         return;
       }
       setFailure(undefined);
@@ -82,7 +87,7 @@ export function Tokens({ tokens }: { tokens: TokenSummary[] }) {
                 type="radio"
                 name="scope"
                 value={scope}
-                defaultChecked={scope === "full_access"}
+                defaultChecked={scope === (failure?.scope ?? "full_access")}
                 className="size-5 accent-accent-button"
               />
               {messages.scopeNames[scope]}

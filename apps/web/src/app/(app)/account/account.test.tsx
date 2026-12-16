@@ -162,6 +162,24 @@ describe("Account screen", () => {
     expect(screen.queryByLabelText("Token")).not.toBeInTheDocument();
   });
 
+  it("keeps the chosen scope after a refused name", async () => {
+    mocks.createTokenAction.mockResolvedValueOnce({ error: "Use 1 to 60 characters" });
+    mocks.createTokenAction.mockResolvedValue({ token: "kb_plaintext" });
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await user.click(screen.getByRole("radio", { name: "Read only" }));
+    await user.click(screen.getByRole("button", { name: "Create token" }));
+    await screen.findByText("Use 1 to 60 characters");
+    expect(screen.getByRole("radio", { name: "Read only" })).toBeChecked();
+
+    await user.type(screen.getByLabelText("Token name"), "ci");
+    await user.click(screen.getByRole("button", { name: "Create token" }));
+    await screen.findByLabelText("Token");
+    const sent = mocks.createTokenAction.mock.lastCall?.[0] as FormData;
+    expect(sent.get("scope")).toBe("read_only");
+  });
+
   it("revokes only after a confirmation, in a dialog that returns the focus", async () => {
     const user = userEvent.setup();
     await renderScreen();
