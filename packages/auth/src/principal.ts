@@ -50,3 +50,12 @@ export function requireAdmin(principal: Principal): Member {
   }
   return member;
 }
+
+/** The member of a principal that signed in with a session: an API token of any scope is refused. */
+export function requireSession(principal: Principal): Member {
+  const member = requireMember(principal);
+  if (principal.kind === "member" && principal.credential.kind === "token") {
+    throw new ForbiddenError("An API token cannot do this");
+  }
+  return member;
+}

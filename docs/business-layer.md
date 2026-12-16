@@ -18,6 +18,8 @@ Defined in `packages/auth/src/principal.ts`, pure types and helpers with no data
 
 `requireMember(principal)` returns the member, or throws `AuthenticationError` for anonymous.
 
+`requireSession(principal)` returns the member of a session: it also throws `ForbiddenError` for an API token of any scope. The services that manage tokens or the member's own account call it.
+
 `requireAdmin(principal)` returns the member of an `admin`. It throws `AuthenticationError` for anonymous and `ForbiddenError` for any other profile and for a `read_only` token, whoever owns it. Every admin service calls it first.
 
 ## Errors

@@ -37,13 +37,13 @@ export type CookieJar = {
   delete(name: string): unknown;
 };
 
-const text = (data: FormData, name: string) => {
+export const text = (data: FormData, name: string) => {
   const value = data.get(name);
   return typeof value === "string" ? value : "";
 };
 
 /** The errors of a new password and its confirmation, refused before any service. */
-function newPasswordErrors(data: FormData) {
+export function newPasswordErrors(data: FormData) {
   const password = text(data, "password");
   if (password.length < PASSWORD_MIN_LENGTH) {
     return { password: messages.passwordTooShort(PASSWORD_MIN_LENGTH) };

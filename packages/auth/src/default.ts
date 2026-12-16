@@ -47,3 +47,9 @@ export const deactivateMember: ReturnType<typeof createAuth>["deactivateMember"]
   auth().deactivateMember(...args);
 export const reactivateMember: ReturnType<typeof createAuth>["reactivateMember"] = (...args) =>
   auth().reactivateMember(...args);
+export const getOwnLogin: ReturnType<typeof createAuth>["getOwnLogin"] = (...args) =>
+  auth().getOwnLogin(...args);
+export const changeDisplayName: ReturnType<typeof createAuth>["changeDisplayName"] = (...args) =>
+  auth().changeDisplayName(...args);
+export const changePassword: ReturnType<typeof createAuth>["changePassword"] = (...args) =>
+  auth().changePassword(...args);

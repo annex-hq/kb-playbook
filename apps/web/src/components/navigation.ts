@@ -12,6 +12,8 @@ export interface NavLink {
  */
 export function navLinks(profile?: Profile): readonly NavLink[] {
   const home = { href: "/", label: messages.homeLink };
-  if (profile !== "admin") return [home];
-  return [home, { href: "/accounts", label: messages.accountsLink }];
+  if (profile === undefined) return [home];
+  const account = { href: "/account", label: messages.accountLink };
+  if (profile !== "admin") return [home, account];
+  return [home, { href: "/accounts", label: messages.accountsLink }, account];
 }

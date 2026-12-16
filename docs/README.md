@@ -5,7 +5,7 @@ Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm
 - [api.md](api.md): the REST API conventions (surfaces, bearer-only authentication, `withApi`, error table, pagination), the OpenAPI specification and how to add a route.
 - [architecture.md](architecture.md): monorepo structure, layer rules and the checks that enforce them.
 - [adr/README.md](adr/README.md): index of the architecture decision records.
-- [authentication.md](authentication.md): the authentication tables and services (sessions, sign-in, first admin, personal API tokens and bearer authentication, invitations, the members list and deactivation), the setup, sign-in, sign-out, Accounts and invitation acceptance screens and the page guard, the cookie, the rate limit and the errors.
+- [authentication.md](authentication.md): the authentication tables and services (sessions, sign-in, first admin, personal API tokens and bearer authentication, invitations, the members list and deactivation, display name and password changes), the setup, sign-in, sign-out, Account, Accounts and invitation acceptance screens and the page guard, the cookie, the rate limit and the errors.
 - [business-layer.md](business-layer.md): the `Principal` every service receives first, `requireMember`, `requireAdmin` and the authentication and forbidden errors.
 - [ci.md](ci.md): the check workflow, what it runs, the branches it covers and the rules it follows.
 - [configuration.md](configuration.md): deployment variables (`env.ts`, `.env.example`, `turbo.json`) and application settings.

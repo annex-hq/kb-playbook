@@ -3,9 +3,10 @@ import {
   authEvents,
   authInvitations,
   authSessions,
+  authTokens,
   users,
 } from "@annex-hq/database";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import {
   hashPassword,
@@ -27,7 +28,7 @@ import {
 import { createInvitations, invalidInvitation, pendingInvitationOf } from "./invitations.ts";
 import { createMembers, lockAccounts } from "./members.ts";
 import type { MemberPrincipal, Principal, Profile } from "./principal.ts";
-import { anonymous, requireMember } from "./principal.ts";
+import { anonymous, requireMember, requireSession } from "./principal.ts";
 import type { RateLimit, RateLimitResult } from "./rate-limit.ts";
 import { bearerToken, createTokens } from "./tokens.ts";
 
@@ -332,6 +333,79 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     }
   }
 
+  /** The caller's own login, for their Profile: no service gives anyone another member's. */
+  async function getOwnLogin(principal: Principal): Promise<string> {
+    const member = requireSession(principal);
+    const [row] = await db
+      .select({ login: authCredentials.login })
+      .from(authCredentials)
+      .where(eq(authCredentials.userId, member.userId));
+    if (!row) throw new NotFoundError();
+    return row.login;
+  }
+
+  /** Renames the caller. The name they already have writes nothing; no change is journaled. */
+  async function changeDisplayName(
+    principal: Principal,
+    input: { displayName: string },
+  ): Promise<void> {
+    const member = requireSession(principal);
+    const displayName = validateDisplayName(input.displayName);
+    try {
+      await db
+        .update(users)
+        .set({ displayName })
+        .where(and(eq(users.id, member.userId), ne(users.displayName, displayName)));
+    } catch (error) {
+      throw mapUniqueViolation(error);
+    }
+  }
+
+  /**
+   * Replaces the caller's password, revokes their other sessions and all their tokens, and keeps the
+   * session of `sessionToken`. Counts an attempt before the current password is checked.
+   */
+  async function changePassword(
+    principal: Principal,
+    input: { currentPassword: string; newPassword: string; sessionToken: string },
+  ): Promise<void> {
+    const member = requireSession(principal);
+    const newPassword = validatePassword(input.newPassword);
+    await attempt(`password-change:${member.userId}`);
+
+    const [row] = await db
+      .select({ passwordHash: authCredentials.passwordHash })
+      .from(authCredentials)
+      .where(eq(authCredentials.userId, member.userId));
+    if (!row || !(await verifyPassword(row.passwordHash, input.currentPassword))) {
+      throw new ValidationError("Current password is incorrect", ["currentPassword"]);
+    }
+    const passwordHash = await hashPassword(newPassword);
+
+    await db.transaction(async (tx) => {
+      const now = clock();
+      await tx
+        .update(authCredentials)
+        .set({ passwordHash })
+        .where(eq(authCredentials.userId, member.userId));
+      await tx
+        .delete(authSessions)
+        .where(
+          and(
+            eq(authSessions.userId, member.userId),
+            ne(authSessions.tokenHash, sha256Hex(input.sessionToken)),
+          ),
+        );
+      await tx
+        .update(authTokens)
+        .set({ revokedAt: now })
+        .where(and(eq(authTokens.userId, member.userId), isNull(authTokens.revokedAt)));
+      await tx
+        .insert(authEvents)
+        .values({ kind: "password_changed", userId: member.userId, createdAt: now });
+    });
+  }
+
   return {
     setupIsOpen,
     createFirstAdmin,
@@ -343,6 +417,9 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     createToken,
     listTokens,
     revokeToken,
+    getOwnLogin,
+    changeDisplayName,
+    changePassword,
     ...invitations,
     ...members,
     acceptInvitation,

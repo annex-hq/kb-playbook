@@ -1,10 +1,13 @@
 export {
   acceptInvitation,
+  changeDisplayName,
+  changePassword,
   createFirstAdmin,
   createInvitation,
   createSession,
   createToken,
   deactivateMember,
+  getOwnLogin,
   invitationIsValid,
   listInvitations,
   listMembers,
