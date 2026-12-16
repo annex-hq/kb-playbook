@@ -20,8 +20,8 @@ The owner of the project (the repository owner). Nothing is automated and nothin
 
 1. Pick the instant to restore, in UTC, inside the window (before the damage).
 2. Create a branch of the Neon project at that instant, without touching the production branch:
-   `neonctl branches create --project-id <project id> --name restore-<date> --parent <production branch>@<instant, ISO 8601 UTC>`.
-3. Read its connection string: `neonctl connection-string restore-<date> --project-id <project id>`.
+   `neon branches create --project-id <project id> --name restore-<date> --parent <instant, ISO 8601 UTC>`. A timestamp parent is taken from the default branch of the project, which is the production branch.
+3. Read its connection string: `neon connection-string restore-<date> --project-id <project id>`.
 4. Verify the branch: `pnpm --filter database verify-restore -- <connection string>`. It exits non-zero, with the problems on stderr, when the migration journal differs from the repository's files or a table of the `public` schema is not readable.
 5. Check by hand the data that was damaged, and that an admin can sign in (see below).
 6. Switch production to the branch: set `DATABASE_URL` of the Production environment in Vercel to the branch connection string (each Neon branch has its own endpoint), then redeploy. Optionally make the branch the project's default branch in Neon.
@@ -37,8 +37,9 @@ The owner of the project (the repository owner). Nothing is automated and nothin
 
 A drill is played once, before the first real entry. Each line: date, restore instant, result of `verify-restore`, admin sign-in, who played it.
 
-| Date | Restore instant | `verify-restore` | Admin sign-in | Played by |
-| ---- | --------------- | ---------------- | ------------- | --------- |
+| Date       | Restore instant      | `verify-restore` | Admin sign-in | Played by      |
+| ---------- | -------------------- | ---------------- | ------------- | -------------- |
+| 2026-12-16 | 2026-12-16T10:00:00Z | exit 0           | OK            | Julien La Vinh |
 
 ## Promote to production
 
