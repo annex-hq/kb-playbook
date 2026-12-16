@@ -170,6 +170,15 @@ describe("changePassword", () => {
     await signIn("ada", newPassword);
   });
 
+  test("lets only one of two simultaneous changes through", async () => {
+    const results = await Promise.allSettled([
+      change(),
+      change({ newPassword: "a third long password" }),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect((await kinds()).filter((kind) => kind === "password_changed")).toHaveLength(1);
+  });
+
   test("accepts the current password as the new one, with the same revocations", async () => {
     const other = await signIn();
     await change({ newPassword: password });

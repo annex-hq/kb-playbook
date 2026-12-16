@@ -377,17 +377,27 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
       .select({ passwordHash: authCredentials.passwordHash })
       .from(authCredentials)
       .where(eq(authCredentials.userId, member.userId));
+    const incorrect = () =>
+      new ValidationError("Current password is incorrect", ["currentPassword"]);
     if (!row || !(await verifyPassword(row.passwordHash, input.currentPassword))) {
-      throw new ValidationError("Current password is incorrect", ["currentPassword"]);
+      throw incorrect();
     }
     const passwordHash = await hashPassword(newPassword);
 
     await db.transaction(async (tx) => {
       const now = clock();
-      await tx
+      // Of two concurrent changes, only one still finds the password it verified.
+      const [replaced] = await tx
         .update(authCredentials)
         .set({ passwordHash })
-        .where(eq(authCredentials.userId, member.userId));
+        .where(
+          and(
+            eq(authCredentials.userId, member.userId),
+            eq(authCredentials.passwordHash, row.passwordHash),
+          ),
+        )
+        .returning({ userId: authCredentials.userId });
+      if (!replaced) throw incorrect();
       await tx
         .delete(authSessions)
         .where(

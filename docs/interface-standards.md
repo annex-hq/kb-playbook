@@ -37,4 +37,4 @@ Interface text comes from the translation files in `apps/web/src/messages/` (tod
 - the top bar: logo, screen title (`title`) and the navigation. From 1024 px the links sit in the bar; below, a menu button opens a full-screen drawer (`NavDrawer`) holding the same links. `reduced` shows the logo only, for signed-out pages;
 - `<main id="main">` around the page, which therefore renders no `main` of its own and starts with its `h1`.
 
-The links are listed in `apps/web/src/components/navigation.ts`; only links to existing pages are listed, and a feature adds its own when it adds its page. The Account link is listed for every member, a link for admins only (Accounts) for the `admin` profile alone, and a page other than the home page gives its screen title in `ScreenTitle.tsx`.
+The links are listed in `apps/web/src/components/navigation.ts`; only links to existing pages are listed, and a feature adds its own when it adds its page. The Account link is listed for every member and the Accounts link for the `admin` profile alone. A page other than the home page gives its screen title in `ScreenTitle.tsx`.
