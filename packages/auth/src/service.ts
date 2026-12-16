@@ -17,6 +17,7 @@ import {
   RateLimitedError,
   ValidationError,
 } from "./errors.ts";
+import { createInvitations } from "./invitations.ts";
 import type { MemberPrincipal, Principal, Profile } from "./principal.ts";
 import { anonymous, requireMember } from "./principal.ts";
 import type { RateLimit, RateLimitResult } from "./rate-limit.ts";
@@ -264,6 +265,8 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
 
   const { createToken, listTokens, revokeToken } = tokens;
 
+  const invitations = createInvitations({ db, clock });
+
   return {
     setupIsOpen,
     createFirstAdmin,
@@ -275,6 +278,7 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     createToken,
     listTokens,
     revokeToken,
+    ...invitations,
   };
 }
 

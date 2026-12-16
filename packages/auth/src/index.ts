@@ -1,10 +1,13 @@
 export {
   createFirstAdmin,
+  createInvitation,
   createSession,
   createToken,
+  listInvitations,
   listTokens,
   requirePrincipal,
   resolvePrincipal,
+  revokeInvitation,
   revokeSession,
   revokeToken,
   setupIsOpen,
@@ -18,6 +21,8 @@ export {
   RateLimitedError,
   ValidationError,
 } from "./errors.ts";
+export type { InvitationSummary } from "./invitations.ts";
+export { INVITATION_LIFETIME_SECONDS } from "./invitations.ts";
 export type {
   Credential,
   Member,
@@ -26,7 +31,7 @@ export type {
   Profile,
   TokenScope,
 } from "./principal.ts";
-export { anonymous, requireMember } from "./principal.ts";
+export { anonymous, requireAdmin, requireMember } from "./principal.ts";
 export type { RateLimit, RateLimitResult } from "./rate-limit.ts";
 export { createRateLimiter, limit } from "./rate-limit.ts";
 export type { Session, Surface } from "./service.ts";

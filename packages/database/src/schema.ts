@@ -49,6 +49,21 @@ export const authTokens = pgTable("auth_tokens", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 });
 
+/** Single-use invitations, keyed by id; only the SHA-256 (hex) of the link token is stored. */
+export const authInvitations = pgTable("auth_invitations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tokenHash: text("token_hash").notNull().unique(),
+  profile: text("profile", { enum: ["member", "admin"] }).notNull(),
+  createdBy: uuid("created_by")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  usedBy: uuid("used_by").references(() => users.id),
+});
+
 /** Journal of authentication events. No foreign key, no secret. */
 export const authEvents = pgTable("auth_events", {
   id: uuid("id").primaryKey().defaultRandom(),

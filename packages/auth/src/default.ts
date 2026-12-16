@@ -31,3 +31,9 @@ export const listTokens: ReturnType<typeof createAuth>["listTokens"] = (...args)
   auth().listTokens(...args);
 export const revokeToken: ReturnType<typeof createAuth>["revokeToken"] = (...args) =>
   auth().revokeToken(...args);
+export const createInvitation: ReturnType<typeof createAuth>["createInvitation"] = (...args) =>
+  auth().createInvitation(...args);
+export const listInvitations: ReturnType<typeof createAuth>["listInvitations"] = (...args) =>
+  auth().listInvitations(...args);
+export const revokeInvitation: ReturnType<typeof createAuth>["revokeInvitation"] = (...args) =>
+  auth().revokeInvitation(...args);

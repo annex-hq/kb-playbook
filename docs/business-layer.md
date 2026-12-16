@@ -18,6 +18,8 @@ Defined in `packages/auth/src/principal.ts`, pure types and helpers with no data
 
 `requireMember(principal)` returns the member, or throws `AuthenticationError` for anonymous.
 
+`requireAdmin(principal)` returns the member of an `admin`. It throws `AuthenticationError` for anonymous and `ForbiddenError` for any other profile and for a `read_only` token, whoever owns it. Every admin service calls it first.
+
 ## Errors
 
 `AuthenticationError` and `ForbiddenError` (`packages/auth/src/errors.ts`) are what services throw. Each channel maps them: `AuthenticationError` to 401, `ForbiddenError` to 403. The API's mapping, with the other typed errors (`NotFoundError`, `ValidationError`, `ConflictError`), is in [api.md](api.md).
