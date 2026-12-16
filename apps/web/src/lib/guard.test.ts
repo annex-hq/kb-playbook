@@ -20,6 +20,20 @@ describe("guardRedirect", () => {
     expect(guardRedirect(anonymous, { pathname, search: "" })).toBeNull();
   });
 
+  test.each(["/invitation/abc_DEF-123", "/invitation/not%20a%20token"])(
+    "lets an anonymous request reach %s",
+    (pathname) => {
+      expect(guardRedirect(anonymous, { pathname, search: "" })).toBeNull();
+    },
+  );
+
+  test.each(["/invitation", "/invitation/", "/invitation/a/b", "/invitations/a"])(
+    "keeps %s closed",
+    (pathname) => {
+      expect(guardRedirect(anonymous, { pathname, search: "" })).not.toBeNull();
+    },
+  );
+
   test("lets a member through everywhere", () => {
     expect(guardRedirect(member, { pathname: "/entries", search: "" })).toBeNull();
   });

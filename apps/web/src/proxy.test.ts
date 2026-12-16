@@ -40,10 +40,13 @@ describe("proxy", () => {
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
-  test.each(["/setup", "/sign-in"])("lets a signed-out request reach %s", async (path) => {
-    resolvePrincipal.mockResolvedValue(anonymous);
-    expect((await proxy(request(path))).headers.get("location")).toBeNull();
-  });
+  test.each(["/setup", "/sign-in", "/invitation/abc"])(
+    "lets a signed-out request reach %s",
+    async (path) => {
+      resolvePrincipal.mockResolvedValue(anonymous);
+      expect((await proxy(request(path))).headers.get("location")).toBeNull();
+    },
+  );
 
   test("leaves static assets and the crawler file out of the matcher", () => {
     const pattern = new RegExp(`^${config.matcher[0]}$`);

@@ -75,6 +75,38 @@ describe("AppShell", () => {
     ).toEqual(["/"]);
   });
 
+  it("adds the Accounts link for an admin only, in the bar and in the drawer", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <AppShell profile="admin">
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    expect(screen.getAllByRole("link", { name: "Accounts" })).toHaveLength(2);
+    unmount();
+
+    render(
+      <AppShell profile="member">
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    expect(screen.queryByRole("link", { name: "Accounts" })).not.toBeInTheDocument();
+  });
+
+  it("adds the Account link for every member", () => {
+    for (const profile of ["member", "admin"] as const) {
+      const { unmount } = render(
+        <AppShell profile={profile}>
+          <h1>Page</h1>
+        </AppShell>,
+      );
+      expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/account");
+      unmount();
+    }
+  });
+
   it("renders the banner slot above the top bar", () => {
     render(
       <AppShell banner={<div role="status">Impersonating</div>}>

@@ -40,7 +40,7 @@ A tool is registered for a request only if its surface matches and, for a `write
 
 ## Connecting a client
 
-Create a personal API token (see [authentication.md](authentication.md)), then configure the MCP client with the URL of the surface and the bearer header:
+Create a personal API token on the Account screen (see [authentication.md](authentication.md)), then configure the MCP client with the URL of the surface and the bearer header:
 
 ```json
 {

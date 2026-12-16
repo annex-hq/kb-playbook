@@ -1,11 +1,13 @@
+import type { Profile } from "@annex-hq/auth";
 import type { ReactNode } from "react";
 import { messages } from "../messages/en";
 import { NavDrawer } from "./NavDrawer";
 import { navLinks } from "./navigation";
+import { ScreenTitle } from "./ScreenTitle";
 
 export interface AppShellProps {
   children: ReactNode;
-  /** Screen title shown in the top bar. */
+  /** Screen title shown in the top bar on a path that has none of its own. */
   title?: string;
   /** Rendered above the top bar (the impersonation banner). */
   banner?: ReactNode;
@@ -13,6 +15,8 @@ export interface AppShellProps {
   reduced?: boolean;
   /** The sign-out form of a signed-in member, shown in the bar and in the drawer. */
   signOut?: ReactNode;
+  /** Profile of the signed-in member: decides which links are shown. */
+  profile?: Profile;
 }
 
 const linkClass =
@@ -25,7 +29,9 @@ export function AppShell({
   banner,
   reduced = false,
   signOut,
+  profile,
 }: AppShellProps) {
+  const links = navLinks(profile);
   return (
     <>
       <a
@@ -45,10 +51,12 @@ export function AppShell({
           </a>
           {reduced ? null : (
             <>
-              <p className="min-w-0 flex-1 truncate text-text-muted desktop:flex-none">{title}</p>
+              <p className="min-w-0 flex-1 truncate text-text-muted desktop:flex-none">
+                <ScreenTitle fallback={title} />
+              </p>
               <nav aria-label={messages.mainNavigation} className="hidden flex-1 desktop:block">
                 <ul className="flex justify-end gap-2">
-                  {navLinks.map((link) => (
+                  {links.map((link) => (
                     <li key={link.href}>
                       <a href={link.href} className={linkClass}>
                         {link.label}
@@ -59,7 +67,7 @@ export function AppShell({
               </nav>
               {signOut ? <div className="hidden desktop:block">{signOut}</div> : null}
               <NavDrawer
-                links={navLinks}
+                links={links}
                 menuLabel={messages.menu}
                 closeLabel={messages.closeMenu}
                 navLabel={messages.drawerNavigation}
