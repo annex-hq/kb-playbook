@@ -8,17 +8,7 @@ import { Field } from "../../../components/Field";
 import { Toast } from "../../../components/Toast";
 import { messages } from "../../../messages/en";
 import { createInvitationAction, revokeInvitationAction } from "./actions";
-
-// A fixed time zone: the server and the browser render the same text.
-const dateFormat = new Intl.DateTimeFormat("en", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-
-function DateValue({ date }: { date: Date }) {
-  return <time dateTime={date.toISOString()}>{dateFormat.format(date)} UTC</time>;
-}
+import { DateValue } from "./DateValue";
 
 /** Invite with a profile, the one-time link, and the pending invitations with their revocation. */
 export function Invitations({ invitations }: { invitations: InvitationSummary[] }) {

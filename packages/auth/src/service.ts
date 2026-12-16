@@ -5,7 +5,7 @@ import {
   authSessions,
   users,
 } from "@annex-hq/database";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import {
   hashPassword,
@@ -25,6 +25,7 @@ import {
   ValidationError,
 } from "./errors.ts";
 import { createInvitations, invalidInvitation, pendingInvitationOf } from "./invitations.ts";
+import { createMembers, lockAccounts } from "./members.ts";
 import type { MemberPrincipal, Principal, Profile } from "./principal.ts";
 import { anonymous, requireMember } from "./principal.ts";
 import type { RateLimit, RateLimitResult } from "./rate-limit.ts";
@@ -129,7 +130,7 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     try {
       const userId = await db.transaction(async (tx) => {
         // Two concurrent calls must not both create "the first" account.
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtext('create-first-admin'))`);
+        await lockAccounts(tx);
         const [already] = await tx.select({ id: users.id }).from(users).limit(1);
         if (already) throw new NotFoundError();
         const [user] = await tx
@@ -277,6 +278,7 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
   const { createToken, listTokens, revokeToken } = tokens;
 
   const invitations = createInvitations({ db, clock });
+  const members = createMembers({ db, clock });
 
   /**
    * Creates the account of an invitee, with the invitation's profile, and opens its session. Counts
@@ -342,6 +344,7 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     listTokens,
     revokeToken,
     ...invitations,
+    ...members,
     acceptInvitation,
   };
 }

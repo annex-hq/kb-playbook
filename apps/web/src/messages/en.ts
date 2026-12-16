@@ -54,6 +54,14 @@ export const messages = {
   nameTaken: "This name is already taken",
   loginInvalid: "Use 3 to 40 lowercase letters, digits, '.', '_' or '-'",
   displayNameInvalid: (max: number) => `Use 1 to ${max} characters`,
+  accountsTabsLabel: "Accounts sections",
+  membersTitle: "Members",
+  deactivate: "Deactivate",
+  reactivate: "Reactivate",
+  deactivatedBadge: "Deactivated",
+  deactivateMemberTitle: "Deactivate this account?",
+  deactivateMemberBody: (name: string) =>
+    `${name} will no longer be able to sign in or use their tokens. Their entries and history are kept. You can reactivate the account at any time.`,
 } as const;
 
 export type Messages = typeof messages;

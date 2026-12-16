@@ -9,7 +9,7 @@ import { requireAdmin } from "./principal.ts";
 /** An invitation is valid 3 days. */
 export const INVITATION_LIFETIME_SECONDS = 3 * 24 * 60 * 60;
 const PROFILES: readonly Profile[] = ["member", "admin"];
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type InvitationSummary = {
   id: string;

@@ -4,9 +4,12 @@ export {
   createInvitation,
   createSession,
   createToken,
+  deactivateMember,
   invitationIsValid,
   listInvitations,
+  listMembers,
   listTokens,
+  reactivateMember,
   requirePrincipal,
   resolvePrincipal,
   revokeInvitation,
@@ -26,6 +29,7 @@ export {
 } from "./errors.ts";
 export type { InvitationSummary } from "./invitations.ts";
 export { INVITATION_LIFETIME_SECONDS } from "./invitations.ts";
+export type { MemberSummary } from "./members.ts";
 export type {
   Credential,
   Member,
