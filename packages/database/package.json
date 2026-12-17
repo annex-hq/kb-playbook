@@ -15,7 +15,6 @@
     "verify-restore": "node scripts/verify-restore.ts"
   },
   "dependencies": {
-    "@neondatabase/serverless": "1.2.2",
     "@t3-oss/env-core": "0.13.11",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",
