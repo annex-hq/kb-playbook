@@ -10,9 +10,10 @@ import {
   RateLimitedError,
   ValidationError,
 } from "./errors.ts";
-import { anonymous, type MemberPrincipal } from "./principal.ts";
+import { anonymous } from "./principal.ts";
 import { createRateLimiter } from "./rate-limit.ts";
 import { BEARER_FAILURE_LIMIT, createAuth } from "./service.ts";
+import { sessionPrincipal } from "./testing.ts";
 
 const { db, reset, close } = await createTestDb();
 afterAll(close);
@@ -37,12 +38,7 @@ async function newMember(displayName: string, active = true) {
     .values({ displayName, profile: "member", active })
     .returning({ id: users.id });
   if (!user) throw new Error("no user");
-  const principal: MemberPrincipal = {
-    kind: "member",
-    member: { userId: user.id, displayName, profile: "member" },
-    credential: { kind: "session" },
-  };
-  return principal;
+  return sessionPrincipal(db, { userId: user.id, displayName, profile: "member" });
 }
 
 const bearer = (token: string) => ({ authorization: `Bearer ${token}`, clientKey: "1.2.3.4" });
@@ -174,7 +170,7 @@ describe("bearer and cookie", () => {
     expect(await auth.resolvePrincipal({ cookie })).toEqual({
       kind: "member",
       member: ada.member,
-      credential: { kind: "session" },
+      credential: { kind: "session", sessionHash: sha256Hex(cookie) },
     });
   });
 
@@ -201,6 +197,7 @@ describe("bearer and cookie", () => {
     }
     expect((await auth.requirePrincipal({ surface: "interface", cookie })).credential).toEqual({
       kind: "session",
+      sessionHash: sha256Hex(cookie),
     });
   });
 

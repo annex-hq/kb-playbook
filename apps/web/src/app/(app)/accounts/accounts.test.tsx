@@ -63,7 +63,7 @@ vi.mock("@annex-hq/auth", async (importOriginal) => {
 const principal = (profile: "member" | "admin"): MemberPrincipal => ({
   kind: "member",
   member: { userId: "u1", displayName: "Ada", profile },
-  credential: { kind: "session" },
+  credential: { kind: "session", sessionHash: "unused" },
 });
 
 const invitation: InvitationSummary = {

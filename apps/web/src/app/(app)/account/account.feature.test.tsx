@@ -33,7 +33,7 @@ vi.mock("../../../lib/principal", () => ({
   getPrincipal: async (): Promise<MemberPrincipal> => ({
     kind: "member",
     member: { userId: "u1", displayName: "Ada", profile: "member" },
-    credential: { kind: "session" },
+    credential: { kind: "session", sessionHash: "unused" },
   }),
 }));
 vi.mock("../../../env", () => ({ env: { APP_URL: "https://kb.example.test" } }));

@@ -36,7 +36,7 @@ vi.mock("@annex-hq/auth", async (importOriginal) => ({
 const principal: MemberPrincipal = {
   kind: "member",
   member: { userId: "u1", displayName: "Ada", profile: "member" },
-  credential: { kind: "session" },
+  credential: { kind: "session", sessionHash: "unused" },
 };
 
 const token = (id: string, name: string, lastUsedAt: Date | null = null): TokenSummary => ({

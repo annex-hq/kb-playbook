@@ -15,7 +15,7 @@ const { getPrincipal } = await import("./principal");
 const member: Principal = {
   kind: "member",
   member: { userId: "u1", displayName: "Ada", profile: "member" },
-  credential: { kind: "session" },
+  credential: { kind: "session", sessionHash: "unused" },
 };
 
 beforeEach(() => {

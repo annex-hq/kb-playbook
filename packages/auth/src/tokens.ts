@@ -1,11 +1,12 @@
-import { authEvents, authTokens, users } from "@annex-hq/database";
+import { authEvents, authSessions, authTokens, users } from "@annex-hq/database";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { API_TOKEN_PATTERN, newApiToken, sha256Hex } from "./crypto.ts";
-import { NotFoundError, ValidationError } from "./errors.ts";
+import { AuthenticationError, NotFoundError, ValidationError } from "./errors.ts";
 import { UUID_PATTERN } from "./invitations.ts";
+import { lockPassword } from "./members.ts";
 import type { MemberPrincipal, Principal, Profile, TokenScope } from "./principal.ts";
-import { requireMember, requireSession } from "./principal.ts";
+import { requireMember, requireSession, requireSessionHash } from "./principal.ts";
 
 export const TOKEN_NAME_MAX_LENGTH = 60;
 export const TOKEN_SCOPES: readonly TokenScope[] = ["full_access", "read_only"];
@@ -36,13 +37,15 @@ export function createTokens({ db, clock }: Dependencies) {
 
   /**
    * Creates a token for the signed-in member and returns its plaintext, which is never stored and
-   * never shown again. A token cannot create tokens.
+   * never shown again. A token cannot create tokens. A session revoked since the principal was
+   * resolved gets `AuthenticationError`.
    */
   async function createToken(
     principal: Principal,
     input: { name: string; scope: TokenScope },
   ): Promise<TokenSummary & { token: string }> {
     const member = requireSession(principal);
+    const sessionHash = requireSessionHash(principal);
     const name = input.name.trim();
     // Code points, as the SQL `char_length` counts them.
     const length = [...name].length;
@@ -53,18 +56,32 @@ export function createTokens({ db, clock }: Dependencies) {
       throw new ValidationError("Token scope must be full_access or read_only");
     }
     const token = newApiToken();
-    const [row] = await db
-      .insert(authTokens)
-      .values({
-        userId: member.userId,
-        name,
-        scope: input.scope,
-        tokenHash: sha256Hex(token),
-        createdAt: clock(),
-      })
-      .returning(summaryColumns);
-    if (!row) throw new Error("auth_tokens insert returned no row");
-    await record("token_created", member.userId);
+    const row = await db.transaction(async (tx) => {
+      await lockPassword(tx, member.userId);
+      // Read under the lock: a password change may have revoked the session of this request.
+      const [session] = await tx
+        .select({ userId: authSessions.userId })
+        .from(authSessions)
+        .where(
+          and(eq(authSessions.tokenHash, sessionHash), eq(authSessions.userId, member.userId)),
+        );
+      if (!session) throw new AuthenticationError();
+      const [created] = await tx
+        .insert(authTokens)
+        .values({
+          userId: member.userId,
+          name,
+          scope: input.scope,
+          tokenHash: sha256Hex(token),
+          createdAt: clock(),
+        })
+        .returning(summaryColumns);
+      if (!created) throw new Error("auth_tokens insert returned no row");
+      await tx
+        .insert(authEvents)
+        .values({ kind: "token_created", userId: member.userId, createdAt: clock() });
+      return created;
+    });
     return { ...row, token };
   }
 

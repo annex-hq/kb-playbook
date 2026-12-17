@@ -1,9 +1,25 @@
-import { users } from "@annex-hq/database";
+import { authSessions, users } from "@annex-hq/database";
 import { createTestDb } from "@annex-hq/database/testing";
 import { eq } from "drizzle-orm";
-import type { MemberPrincipal, TokenScope } from "./principal.ts";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { newToken, sha256Hex } from "./crypto.ts";
+import type { Member, MemberPrincipal, TokenScope } from "./principal.ts";
 import { createRateLimiter } from "./rate-limit.ts";
 import { createAuth } from "./service.ts";
+
+/** The principal of a session stored for `member`, as their cookie would resolve it. */
+export async function sessionPrincipal(
+  db: PgDatabase<PgQueryResultHKT>,
+  member: Member,
+): Promise<MemberPrincipal> {
+  const sessionHash = sha256Hex(newToken());
+  await db.insert(authSessions).values({
+    tokenHash: sessionHash,
+    userId: member.userId,
+    expiresAt: new Date("2100-01-01T00:00:00Z"),
+  });
+  return { kind: "member", member, credential: { kind: "session", sessionHash } };
+}
 
 /**
  * The authentication services on an in-memory PGlite database with the real migrations, its own
@@ -21,12 +37,7 @@ export async function createTestAuth(options: { setupSecret?: string } = {}) {
       .values({ displayName, profile })
       .returning({ id: users.id });
     if (!user) throw new Error("no user");
-    const principal: MemberPrincipal = {
-      kind: "member",
-      member: { userId: user.id, displayName, profile },
-      credential: { kind: "session" },
-    };
-    return principal;
+    return sessionPrincipal(db, { userId: user.id, displayName, profile });
   }
 
   /** A new member with a personal API token; returns the plaintext token. */

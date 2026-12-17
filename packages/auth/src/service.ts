@@ -26,7 +26,7 @@ import {
   ValidationError,
 } from "./errors.ts";
 import { createInvitations, invalidInvitation, pendingInvitationOf } from "./invitations.ts";
-import { createMembers, lockAccounts } from "./members.ts";
+import { createMembers, lockAccounts, lockPassword } from "./members.ts";
 import type { MemberPrincipal, Principal, Profile } from "./principal.ts";
 import { anonymous, requireMember, requireSession } from "./principal.ts";
 import type { RateLimit, RateLimitResult } from "./rate-limit.ts";
@@ -175,12 +175,19 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
       row?.passwordHash ?? unknownLoginHash,
       input.password,
     );
-    if (!row || !passwordMatches || !row.active) {
-      await record("sign_in_failed", row?.userId);
-      throw new InvalidCredentialsError();
+    if (row && passwordMatches && row.active) {
+      const session = await db.transaction(async (tx) => {
+        // A change committed during the verification makes the verified password a replaced one.
+        if ((await lockPassword(tx, row.userId)) !== row.passwordHash) return undefined;
+        await tx
+          .insert(authEvents)
+          .values({ kind: "signed_in", userId: row.userId, createdAt: clock() });
+        return openSession(row.userId, tx);
+      });
+      if (session) return session;
     }
-    await record("signed_in", row.userId);
-    return openSession(row.userId);
+    await record("sign_in_failed", row?.userId);
+    throw new InvalidCredentialsError();
   }
 
   /** Opens a session for `userId`: an admin for anyone, a member for themselves. */
@@ -213,13 +220,14 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
   const tokens = createTokens({ db, clock });
 
   async function resolveCookie(cookie: string): Promise<Principal> {
+    const sessionHash = sha256Hex(cookie);
     const [row] = await db
       .select({ userId: users.id, displayName: users.displayName, profile: users.profile })
       .from(authSessions)
       .innerJoin(users, eq(users.id, authSessions.userId))
       .where(
         and(
-          eq(authSessions.tokenHash, sha256Hex(cookie)),
+          eq(authSessions.tokenHash, sessionHash),
           gt(authSessions.expiresAt, clock()),
           eq(users.active, true),
         ),
@@ -228,7 +236,7 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     const principal: MemberPrincipal = {
       kind: "member",
       member: { userId: row.userId, displayName: row.displayName, profile: row.profile as Profile },
-      credential: { kind: "session" },
+      credential: { kind: "session", sessionHash },
     };
     return principal;
   }

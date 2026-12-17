@@ -13,12 +13,12 @@ Defined in `packages/auth/src/principal.ts`, pure types and helpers with no data
 - `{ kind: "anonymous" }`: no identity (`anonymous` is the shared value);
 - `{ kind: "member", member, credential, impersonatorId? }`:
   - `member`: `userId`, `displayName`, `profile` (`member` | `admin`);
-  - `credential`: `{ kind: "session" }` or `{ kind: "token", scope }` with `scope` `full_access` | `read_only`;
+  - `credential`: `{ kind: "session", sessionHash }`, where `sessionHash` identifies the stored session, or `{ kind: "token", scope }` with `scope` `full_access` | `read_only`;
   - `impersonatorId`: the admin's user id when an admin acts as the member.
 
 `requireMember(principal)` returns the member, or throws `AuthenticationError` for anonymous.
 
-`requireSession(principal)` returns the member of a session: it also throws `ForbiddenError` for an API token of any scope. The services that manage tokens or the member's own account call it.
+`requireSession(principal)` returns the member of a session: it also throws `ForbiddenError` for an API token of any scope. The services that manage tokens or the member's own account call it. `requireSessionHash(principal)` refuses the same principals and returns the `sessionHash`.
 
 `requireAdmin(principal)` returns the member of an `admin`. It throws `AuthenticationError` for anonymous and `ForbiddenError` for any other profile and for a `read_only` token, whoever owns it. Every admin service calls it first.
 
