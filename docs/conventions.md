@@ -23,7 +23,7 @@ Branch names start with `feat/`, `fix/` or `chore/`, then a short name.
 
 ## Git hooks
 
-Lefthook (`lefthook.yml`) installs the hooks on `pnpm install` (`prepare` script):
+Lefthook (`lefthook.yml`) installs the hooks on `pnpm install` in a Git checkout (`prepare` script; skipped where there is no repository, as in a preview deployment):
 
 - `pre-commit`: `biome check --staged` (format and lint of the staged files);
 - `commit-msg`: the Conventional Commits check above.

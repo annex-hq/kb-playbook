@@ -8,7 +8,7 @@
     "typecheck": "turbo typecheck",
     "lint": "biome ci . && pnpm check:boundaries && pnpm check:docs && pnpm check:versions && pnpm check:tests",
     "format": "biome check --write .",
-    "prepare": "lefthook install",
+    "prepare": "test ! -e .git || lefthook install",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:docs": "node scripts/check-docs.mjs",
     "check:versions": "node scripts/check-versions.mjs",
