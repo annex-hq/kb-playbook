@@ -19,7 +19,7 @@ A feature that needs another origin (an image host, an API) widens the matching 
 
 ## Markdown
 
-Markdown written by members is rendered without raw HTML, with `javascript:` and `data:` links neutralised and no external image loaded. One component renders it, `apps/web/src/components/Markdown.tsx` (`react-markdown` and `remark-gfm`, `skipHtml`, no raw HTML plugin): a refused address leaves the text of the link, and every image is shown as a link to it. A text nested more than 100 levels deep is shown as plain text, so that it cannot overflow the call stack. `Markdown.test.tsx` covers these rules.
+Markdown written by members is rendered without raw HTML, with `javascript:` and `data:` links neutralised and no external image loaded. One component renders it, `apps/web/src/components/Markdown.tsx` (`react-markdown` and `remark-gfm`, `skipHtml`, no raw HTML plugin): a refused address leaves the text of the link, and every image is shown as a link to it. A text nested more than 100 levels deep in its syntax tree (each list level counts twice) is shown as plain text, so that it cannot overflow the call stack. `Markdown.test.tsx` covers these rules.
 
 ## Rate limiter
 

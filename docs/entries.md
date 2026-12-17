@@ -6,7 +6,7 @@ Fields and limits: `slug` (120, stable, unique), `title` (200), `summary` (300),
 
 An edit is refused when the entry changed since it was read; verification and deletion are not. An unchanged save writes nothing. Each write adds one line to an append-only history that keeps field names, never values. An entry is flagged not verified after 180 days, a constant.
 
-Markdown is GitHub Flavored Markdown; raw HTML is ignored, `javascript:` and `data:` links are neutralised, external images are shown as links. A text nested more than 100 levels deep (quotes, lists, emphasis) is shown as plain text, as written.
+Markdown is GitHub Flavored Markdown; raw HTML is ignored, `javascript:` and `data:` links are neutralised, external images are shown as links. A text nested too deep (quotes, lists, emphasis: more than 100 levels of its syntax tree, where each list level counts twice) is shown as plain text, as written.
 
 Screens: `/` (visible entries by title), `/new-entry`, `/entries/<slug>`, `/entries/<slug>/edit`, `/entries/<slug>/history`.
 
