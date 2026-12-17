@@ -1,4 +1,13 @@
-import { boolean, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 /** Fixed-window counters of the rate limiter, one row per key. */
 export const rateLimits = pgTable("rate_limits", {
@@ -76,4 +85,43 @@ export const authEvents = pgTable("auth_events", {
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: jsonb("value").notNull(),
+});
+
+/** Millisecond precision: a value read in JavaScript equals the stored one. */
+const instant = (name: string) => timestamp(name, { withTimezone: true, precision: 3 }).notNull();
+
+/** Proven practices. */
+export const entries = pgTable("entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").notNull().unique(),
+  authorId: uuid("author_id")
+    .notNull()
+    .references(() => users.id),
+  private: boolean("private").notNull(),
+  status: text("status", { enum: ["draft", "active", "deprecated"] }).notNull(),
+  title: text("title").notNull(),
+  summary: text("summary").notNull(),
+  tags: text("tags").array().notNull(),
+  appliesWhen: text("applies_when").notNull(),
+  notAppliesWhen: text("not_applies_when"),
+  rule: text("rule").notNull(),
+  rationale: text("rationale").notNull(),
+  alternatives: text("alternatives"),
+  body: text("body"),
+  verifiedAt: instant("verified_at"),
+  createdAt: instant("created_at"),
+  updatedAt: instant("updated_at"),
+});
+
+/** Append-only history of the entries: who did what, on which fields, when. No field value. */
+export const entryHistory = pgTable("entry_history", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  /** No foreign key: lines survive the deletion of their entry. */
+  entryId: uuid("entry_id").notNull(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  action: text("action", { enum: ["create", "update", "delete"] }).notNull(),
+  fields: text("fields").array().notNull(),
+  createdAt: instant("created_at"),
 });

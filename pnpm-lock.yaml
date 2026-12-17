@@ -334,10 +334,26 @@ importers:
         version: 5.1.2(@types/node@24.19.5)(jsdom@31.3.0)(vite@8.4.2(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/knowledge:
+    dependencies:
+      '@annex-hq/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@annex-hq/database':
+        specifier: workspace:*
+        version: link:../database
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.6.3)(@types/pg@8.23.1)(pg@8.23.1)
     devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
       typescript:
         specifier: 5.9.3
         version: 5.9.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(jsdom@31.3.0)(vite@8.4.2(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
 
 packages:
 

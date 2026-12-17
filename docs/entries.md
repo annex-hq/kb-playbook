@@ -1,0 +1,46 @@
+# Entries
+
+An entry is one proven practice. Every read and write goes through `packages/knowledge`, which applies the input rules, the rights and the history. Tables `entries` and `entry_history` (see [persistence.md](persistence.md)).
+
+## Services
+
+`createEntry(principal, input)`, `getEntry(principal, slug)` and `listEntries(principal)` (by title, A to Z). `createKnowledge({ db, clock })` builds them on a given database; the exported functions use the application database. `createEntry` writes the entry and its history line in one transaction.
+
+| Error                                        | When                                                                    |
+| -------------------------------------------- | ----------------------------------------------------------------------- |
+| `AuthenticationError`                        | Anonymous caller, or a member whose stored account is deactivated.      |
+| `ForbiddenError`                             | A `read_only` token writes.                                             |
+| `EntryValidationError` (a `ValidationError`) | Invalid input; `problems` gives the broken rule of every invalid field. |
+| `ConflictError` (`slug_taken`)               | The slug is used by any entry, visible or not.                          |
+| `NotFoundError`                              | No entry of that slug, or one the caller may not see: the same answer.  |
+
+## Rights
+
+A private entry is visible to its author only; any other entry is visible to every signed-in member. An admin has no extra right. An impersonating principal has the rights of the member it acts as. The private entries of a deactivated author are visible to no one; their other entries stay, under their name. The original author never changes.
+
+## Fields
+
+Limits are in `src/rules.ts`, counted in code points, a line break being one.
+
+| Field                             | Rule                                                                                                      |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `title`, `summary`, `appliesWhen` | Required; 200, 300, 500 characters.                                                                       |
+| `rule`, `rationale`               | Required, Markdown; 5,000 characters.                                                                     |
+| `notAppliesWhen`                  | Optional; 500 characters.                                                                                 |
+| `alternatives`, `body`            | Optional, Markdown; 5,000 and 20,000 characters.                                                          |
+| `slug`                            | 120 characters; lowercase letters, digits and single hyphens, none at either end; unique; never editable. |
+| `tags`                            | Up to 10 of 40 characters, in the form of a slug.                                                         |
+| `status`                          | `draft` (default), `active`, `deprecated` (shown as Obsolete).                                            |
+| `private`                         | `true` by default; independent of the status.                                                             |
+
+Required texts are stored trimmed, blank optional texts as `null`, line breaks as LF. An empty slug is derived from the title: accents removed, `đ`, `œ`, `æ`, `ß` written `d`, `oe`, `ae`, `ss`, lowercase, each run of other characters as one hyphen, cut to 120. Tags are trimmed and lowercased, empty ones ignored, duplicates removed. `verifiedAt` is the creation date.
+
+## History
+
+`entry_history` is append-only and keeps who, the action, the names of the changed fields and the date, never a value. A line has no foreign key to its entry. A creation writes one `create` line with no field name; a refused creation writes none.
+
+## Screens
+
+- `/` lists the visible entries (title and summary), or says "No entries yet" with a New entry link.
+- `/new-entry`: the form (`app/(app)/entries/EntryForm.tsx`) shows every field, required ones first. The slug follows the title until the member edits it. Errors keep the typed values, show a summary banner and field messages, and move focus to the first field in error. Success opens the entry page with the toast "Entry created" (the `?created=1` flag, removed from the address once read).
+- `/entries/<slug>`: title, status and Private badges, owner, last verification date and the non-empty text sections. Markdown fields are shown as plain text with their line breaks. A missing or hidden entry shows "Entry not found".

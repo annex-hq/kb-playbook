@@ -5,6 +5,8 @@ export {
   authInvitations,
   authSessions,
   authTokens,
+  entries,
+  entryHistory,
   rateLimits,
   settings,
   users,

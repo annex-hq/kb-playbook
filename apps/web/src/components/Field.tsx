@@ -1,14 +1,20 @@
 "use client";
 
-import { type InputHTMLAttributes, useId, useState } from "react";
+import { countCharacters } from "@annex-hq/knowledge/rules";
+import { type InputHTMLAttributes, type ReactNode, useId, useState } from "react";
 
-export interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "maxLength"> {
+/** What every form control takes around the control itself. */
+export interface ControlProps {
   label: string;
   help?: string;
   error?: string;
   /** Character limit. The counter shows from 80% of it and turns `danger` beyond it. */
   limit?: number;
 }
+
+export interface FieldProps
+  extends ControlProps,
+    Omit<InputHTMLAttributes<HTMLInputElement>, "maxLength"> {}
 
 export function ErrorIcon() {
   return (
@@ -26,26 +32,41 @@ export function ErrorIcon() {
   );
 }
 
-export function Field({
+/** The characters of a control's value, controlled or not, as the limits count them. */
+export function useLength(value: unknown, defaultValue: unknown) {
+  const [typed, setTyped] = useState(() => countCharacters(String(defaultValue ?? "")));
+  return {
+    length: value === undefined ? typed : countCharacters(String(value)),
+    count: (text: string) => setTyped(countCharacters(text)),
+  };
+}
+
+/** Label, help, error and counter around a control, linked to it by the props given to `children`. */
+export function FieldFrame({
   label,
   help,
   error,
   limit,
+  length = 0,
   id,
-  className = "",
-  value,
-  defaultValue,
-  onChange,
   disabled,
-  ...rest
-}: FieldProps) {
+  children,
+}: ControlProps & {
+  length?: number;
+  id?: string | undefined;
+  disabled?: boolean | undefined;
+  children: (control: {
+    id: string;
+    "aria-invalid": true | undefined;
+    "aria-describedby": string | undefined;
+    className: string;
+  }) => ReactNode;
+}) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const helpId = `${inputId}-help`;
   const errorId = `${inputId}-error`;
   const counterId = `${inputId}-counter`;
-  const [typedLength, setTypedLength] = useState(String(defaultValue ?? "").length);
-  const length = value === undefined ? typedLength : String(value).length;
   const showCounter = limit !== undefined && length >= limit * 0.8;
   const overLimit = limit !== undefined && length > limit;
 
@@ -68,26 +89,17 @@ export function Field({
           {help}
         </p>
       ) : null}
-      <input
-        {...rest}
-        id={inputId}
-        value={value}
-        defaultValue={defaultValue}
-        disabled={disabled}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        onChange={(event) => {
-          setTypedLength(event.target.value.length);
-          onChange?.(event);
-        }}
-        className={[
-          "h-11 rounded-field border bg-surface px-3 text-base text-text",
+      {children({
+        id: inputId,
+        "aria-invalid": error ? true : undefined,
+        "aria-describedby": describedBy,
+        className: [
+          "rounded-field border bg-surface px-3 text-base text-text",
           "outline-offset-2 focus-visible:outline-2",
           "disabled:cursor-not-allowed disabled:text-disabled",
           borderClass,
-          className,
-        ].join(" ")}
-      />
+        ].join(" "),
+      })}
       <div className="flex items-start justify-between gap-2 text-sm">
         {error ? (
           <p id={errorId} className="flex items-start gap-1 text-danger">
@@ -108,5 +120,39 @@ export function Field({
         ) : null}
       </div>
     </div>
+  );
+}
+
+export function Field({
+  label,
+  help,
+  error,
+  limit,
+  id,
+  className = "",
+  value,
+  defaultValue,
+  onChange,
+  disabled,
+  ...rest
+}: FieldProps) {
+  const { length, count } = useLength(value, defaultValue);
+  return (
+    <FieldFrame {...{ label, help, error, limit, length, id, disabled }}>
+      {(control) => (
+        <input
+          {...rest}
+          {...control}
+          value={value}
+          defaultValue={defaultValue}
+          disabled={disabled}
+          onChange={(event) => {
+            count(event.target.value);
+            onChange?.(event);
+          }}
+          className={`h-11 ${control.className} ${className}`}
+        />
+      )}
+    </FieldFrame>
   );
 }
