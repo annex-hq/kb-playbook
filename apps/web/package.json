@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "node scripts/next.mjs dev",
+    "build": "node scripts/next.mjs build",
+    "start": "node scripts/next.mjs start",
     "test": "DATABASE_URL=postgres://test@localhost:5432/test APP_URL=http://localhost:3000 vitest run",
     "typecheck": "DATABASE_URL=postgres://test@localhost:5432/test APP_URL=http://localhost:3000 next typegen && tsc --noEmit"
   },

@@ -1,4 +1,4 @@
-import { boolean, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /** Fixed-window counters of the rate limiter, one row per key. */
 export const rateLimits = pgTable("rate_limits", {
@@ -70,4 +70,10 @@ export const authEvents = pgTable("auth_events", {
   kind: text("kind").notNull(),
   userId: uuid("user_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Settings an admin can change. A key without a row has its default in code. */
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
 });

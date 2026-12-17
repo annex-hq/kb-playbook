@@ -14,7 +14,7 @@ function principal(credential: MemberPrincipal["credential"]): MemberPrincipal {
 }
 const full = principal({ kind: "token", scope: "full_access" });
 const readOnly = principal({ kind: "token", scope: "read_only" });
-const session = principal({ kind: "session" });
+const session = principal({ kind: "session", sessionHash: "unused" });
 
 const clients: Client[] = [];
 async function connect(surface: McpSurface, who: MemberPrincipal) {

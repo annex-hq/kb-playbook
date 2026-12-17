@@ -7,6 +7,7 @@ export {
   createSession,
   createToken,
   deactivateMember,
+  getInvitationValidityDays,
   getOwnLogin,
   invitationIsValid,
   listInvitations,
@@ -18,6 +19,7 @@ export {
   revokeInvitation,
   revokeSession,
   revokeToken,
+  setInvitationValidityDays,
   setupIsOpen,
   signInWithPassword,
 } from "./default.ts";
@@ -31,7 +33,6 @@ export {
   ValidationError,
 } from "./errors.ts";
 export type { InvitationSummary } from "./invitations.ts";
-export { INVITATION_LIFETIME_SECONDS } from "./invitations.ts";
 export type { MemberSummary } from "./members.ts";
 export type {
   Credential,
@@ -55,5 +56,6 @@ export {
   SESSION_LIFETIME_SECONDS,
   sessionCookie,
 } from "./service.ts";
+export { DEFAULT_INVITATION_VALIDITY_DAYS, INVITATION_VALIDITY_MAX_DAYS } from "./settings.ts";
 export type { TokenSummary } from "./tokens.ts";
 export { TOKEN_NAME_MAX_LENGTH } from "./tokens.ts";

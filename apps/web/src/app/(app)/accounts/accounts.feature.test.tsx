@@ -29,6 +29,7 @@ vi.mock("./actions", () => ({
   revokeInvitationAction: vi.fn(),
   deactivateMemberAction: vi.fn(),
   reactivateMemberAction: vi.fn(),
+  setInvitationValidityAction: vi.fn(),
 }));
 vi.mock("../../(auth)/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("../../../lib/principal", () => ({ getPrincipal: async () => server.principal }));
@@ -42,6 +43,10 @@ vi.mock("@annex-hq/auth", async (importOriginal) => {
       auth.requireAdmin(principal);
       return [...server.invitations];
     },
+    getInvitationValidityDays: async (principal: Principal) => {
+      auth.requireAdmin(principal);
+      return 3;
+    },
     listMembers: async (principal: Principal) => {
       auth.requireAdmin(principal);
       return server.members;
@@ -52,7 +57,7 @@ vi.mock("@annex-hq/auth", async (importOriginal) => {
 const principal = (profile: "member" | "admin"): MemberPrincipal => ({
   kind: "member",
   member: { userId: "u1", displayName: "Ada", profile },
-  credential: { kind: "session" },
+  credential: { kind: "session", sessionHash: "unused" },
 });
 const member = (userId: string, displayName: string): MemberSummary => ({
   userId,

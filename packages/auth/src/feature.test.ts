@@ -1,6 +1,6 @@
 // The scenarios of "Accounts and access" at the level of the services, on members who join the way
 // the product lets them: the first admin, then invitations.
-import { authEvents, authInvitations, authTokens, users } from "@annex-hq/database";
+import { authEvents, authInvitations, authTokens, settings, users } from "@annex-hq/database";
 import { createTestDb } from "@annex-hq/database/testing";
 import { asc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
@@ -403,6 +403,9 @@ describe("admin services", () => {
     listMembers: (principal) => auth.listMembers(principal),
     deactivateMember: (principal, { userId }) => auth.deactivateMember(principal, { userId }),
     reactivateMember: (principal, { userId }) => auth.reactivateMember(principal, { userId }),
+    getInvitationValidityDays: (principal) => auth.getInvitationValidityDays(principal),
+    setInvitationValidityDays: (principal) =>
+      auth.setInvitationValidityDays(principal, { days: 5 }),
   };
 
   // Each identity as a request resolves it.
@@ -433,7 +436,11 @@ describe("admin services", () => {
     const { id } = await auth.createInvitation(ada.principal, {});
     return { invitationId: id, userId: bob.userId };
   }
-  const state = async () => [await accounts(), await db.select().from(authInvitations)];
+  const state = async () => [
+    await accounts(),
+    await db.select().from(authInvitations),
+    await db.select().from(settings),
+  ];
 
   describe.each(Object.entries(services))("%s", (name, call) => {
     test.each(refused)("is refused to %s", async (_who, principalOf, error) => {

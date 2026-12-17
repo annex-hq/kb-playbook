@@ -1,7 +1,7 @@
 import { authEvents, authSessions, authTokens, users } from "@annex-hq/database";
 import { createTestDb } from "@annex-hq/database/testing";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   AuthenticationError,
   ForbiddenError,
@@ -13,6 +13,25 @@ import {
 import { anonymous, type MemberPrincipal } from "./principal.ts";
 import { createRateLimiter } from "./rate-limit.ts";
 import { ATTEMPT_LIMIT, createAuth } from "./service.ts";
+import { sessionPrincipal } from "./testing.ts";
+
+/** Runs once, between a password verification and what the service does with its answer. */
+const afterVerification = vi.hoisted(() => ({
+  run: undefined as (() => Promise<void>) | undefined,
+}));
+vi.mock("./crypto.ts", async (importOriginal) => {
+  const crypto = await importOriginal<typeof import("./crypto.ts")>();
+  return {
+    ...crypto,
+    verifyPassword: async (hash: string, password: string) => {
+      const matches = await crypto.verifyPassword(hash, password);
+      const run = afterVerification.run;
+      afterVerification.run = undefined;
+      await run?.();
+      return matches;
+    },
+  };
+});
 
 const { db, reset, close } = await createTestDb();
 afterAll(close);
@@ -58,12 +77,7 @@ async function otherMember(displayName: string) {
     .values({ displayName, profile: "member" })
     .returning({ id: users.id });
   if (!user) throw new Error("no user");
-  const principal: MemberPrincipal = {
-    kind: "member",
-    member: { userId: user.id, displayName, profile: "member" },
-    credential: { kind: "session" },
-  };
-  return principal;
+  return sessionPrincipal(db, { userId: user.id, displayName, profile: "member" });
 }
 
 async function viaToken(scope: "full_access" | "read_only") {
@@ -177,6 +191,22 @@ describe("changePassword", () => {
     ]);
     expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
     expect((await kinds()).filter((kind) => kind === "password_changed")).toHaveLength(1);
+  });
+
+  test("refuses a sign-in that verified the password it replaces", async () => {
+    afterVerification.run = () => change();
+    await expect(signIn()).rejects.toBeInstanceOf(InvalidCredentialsError);
+    expect(await db.select().from(authSessions)).toHaveLength(1);
+    expect(await kinds()).toContain("sign_in_failed");
+  });
+
+  test("creates no token for a request whose session it has revoked", async () => {
+    const stale = await principalOf(await signIn());
+    await change();
+    await expect(
+      auth.createToken(stale, { name: "late", scope: "full_access" }),
+    ).rejects.toBeInstanceOf(AuthenticationError);
+    expect(await db.select().from(authTokens)).toEqual([]);
   });
 
   test("accepts the current password as the new one, with the same revocations", async () => {

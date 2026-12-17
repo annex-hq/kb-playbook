@@ -4,6 +4,7 @@
     "build": {
       "dependsOn": ["^build"],
       "env": ["DATABASE_URL", "APP_URL", "SETUP_SECRET"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.env.local"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "test": { "dependsOn": ["^build"] },

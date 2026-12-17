@@ -4,7 +4,9 @@ Two kinds of configuration, kept apart.
 
 ## Deployment variables
 
-Environment variables, set per environment in Vercel and locally in `.env.local` (gitignored, never committed).
+Environment variables, set per environment in Vercel and locally in the `.env.local` of the repository root (gitignored, never committed).
+
+Next reads env files in `apps/web` only, so its `dev`, `build` and `start` scripts go through `apps/web/scripts/next.mjs`, which loads the root file; `migrate` loads it too. A variable already set in the shell wins. `turbo.json` lists the file among the build inputs, so a changed value rebuilds.
 
 - Each application or package that needs variables has one `env.ts` (t3-env + zod). It reads `process.env`, validates it and exports a typed `env` object. `apps/web/src/env.ts`, `packages/database/src/env.ts` (which reads `DATABASE_URL` for `getDb()` and the migration script, on first use through `getEnv()`, so that importing the package never needs a database) and `packages/auth/src/env.ts` (which reads `SETUP_SECRET`).
 - `process.env` appears nowhere else: the Biome rule `noProcessEnv` (an error in `biome.json`, turned off for the `env.ts` files alone) fails `pnpm lint` on any other read.
@@ -24,4 +26,6 @@ A ticket that adds a variable updates `env.ts`, `.env.example`, `turbo.json` whe
 
 ## Application settings
 
-Settings an admin can change live in a `settings` database table with a default in code, never in the environment: application name (default "Knowledge base", 60 characters max), invitation link validity (default 3 days), days before an entry is flagged not verified (default 180).
+Settings an admin can change live in a `settings` database table with a default in code, never in the environment. The invitation link validity (default 3 days) is the only one. The application name, "Knowledge base", is a constant of the interface messages.
+
+The `settings` table (`key`, `value` as JSON) holds a row only for a setting an admin changed. The invitation link validity has the key `invitation_validity_days`, a whole number from 1 to 30, set in the Invitations tab of `/accounts` (see [authentication.md](authentication.md)).

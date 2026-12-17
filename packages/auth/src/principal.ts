@@ -4,7 +4,9 @@ export type Profile = "member" | "admin";
 
 export type TokenScope = "full_access" | "read_only";
 
-export type Credential = { kind: "session" } | { kind: "token"; scope: TokenScope };
+export type Credential =
+  /** `sessionHash` identifies the `auth_sessions` row the principal comes from. */
+  { kind: "session"; sessionHash: string } | { kind: "token"; scope: TokenScope };
 
 export type Member = {
   userId: string;
@@ -58,4 +60,13 @@ export function requireSession(principal: Principal): Member {
     throw new ForbiddenError("An API token cannot do this");
   }
   return member;
+}
+
+/** The session hash of a principal that signed in with a session; refuses as `requireSession` does. */
+export function requireSessionHash(principal: Principal): string {
+  requireSession(principal);
+  if (principal.kind !== "member" || principal.credential.kind !== "session") {
+    throw new ForbiddenError();
+  }
+  return principal.credential.sessionHash;
 }
