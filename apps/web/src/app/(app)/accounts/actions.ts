@@ -4,6 +4,7 @@ import * as auth from "@annex-hq/auth";
 import { revalidatePath } from "next/cache";
 import { env } from "../../../env";
 import { getPrincipal } from "../../../lib/principal";
+import type { ValidityState } from "./form-state";
 import { createInvitationActions } from "./invitation-actions";
 import { createMemberActions } from "./member-actions";
 
@@ -20,6 +21,15 @@ export async function createInvitationAction(data: FormData): Promise<{ link: st
 export async function revokeInvitationAction(id: string): Promise<void> {
   await actions().revoke(id);
   revalidatePath("/accounts");
+}
+
+export async function setInvitationValidityAction(
+  _state: ValidityState | undefined,
+  data: FormData,
+): Promise<ValidityState> {
+  const state = await actions().setValidity(data);
+  revalidatePath("/accounts");
+  return state;
 }
 
 const memberActions = () => createMemberActions({ auth, principal: getPrincipal });

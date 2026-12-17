@@ -53,3 +53,7 @@ export const changeDisplayName: ReturnType<typeof createAuth>["changeDisplayName
   auth().changeDisplayName(...args);
 export const changePassword: ReturnType<typeof createAuth>["changePassword"] = (...args) =>
   auth().changePassword(...args);
+export const getInvitationValidityDays: ReturnType<typeof createAuth>["getInvitationValidityDays"] =
+  (...args) => auth().getInvitationValidityDays(...args);
+export const setInvitationValidityDays: ReturnType<typeof createAuth>["setInvitationValidityDays"] =
+  (...args) => auth().setInvitationValidityDays(...args);

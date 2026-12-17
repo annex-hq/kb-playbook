@@ -14,6 +14,7 @@ const {
   revokeInvitationAction,
   deactivateMemberAction,
   reactivateMemberAction,
+  setInvitationValidityAction,
   getPrincipal,
   list,
   memberList,
@@ -23,6 +24,7 @@ const {
   revokeInvitationAction: vi.fn(),
   deactivateMemberAction: vi.fn(),
   reactivateMemberAction: vi.fn(),
+  setInvitationValidityAction: vi.fn(),
   getPrincipal: vi.fn(),
   list: vi.fn(),
   memberList: vi.fn(),
@@ -33,6 +35,7 @@ vi.mock("./actions", () => ({
   revokeInvitationAction,
   deactivateMemberAction,
   reactivateMemberAction,
+  setInvitationValidityAction,
 }));
 vi.mock("../../(auth)/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("../../../lib/principal", () => ({ getPrincipal }));
@@ -45,6 +48,10 @@ vi.mock("@annex-hq/auth", async (importOriginal) => {
     listInvitations: async (principal: Principal) => {
       auth.requireAdmin(principal);
       return list();
+    },
+    getInvitationValidityDays: async (principal: Principal) => {
+      auth.requireAdmin(principal);
+      return 3;
     },
     listMembers: async (principal: Principal) => {
       auth.requireAdmin(principal);
@@ -187,6 +194,40 @@ describe("Accounts for an admin", () => {
     expect(revokeInvitationAction).toHaveBeenCalledExactlyOnceWith("i1");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByRole("heading", { name: "Invitations" })).toHaveFocus();
+  });
+});
+
+describe("Link validity", () => {
+  it("shows the stored days, saves another value and says so", async () => {
+    setInvitationValidityAction.mockResolvedValue({});
+    const user = userEvent.setup();
+    const { container } = await renderInvitations();
+    const field = screen.getByLabelText(messages.linkValidityLabel);
+    expect(field).toHaveValue(3);
+
+    await user.clear(field);
+    await user.type(field, "10");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(messages.linkValiditySaved)).toBeInTheDocument();
+    expect(setInvitationValidityAction.mock.calls[0]?.[1].get("days")).toBe("10");
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it("shows a refused value under its field and focuses it", async () => {
+    const error = messages.linkValidityInvalid(30);
+    setInvitationValidityAction.mockResolvedValue({ error, value: "99" });
+    const user = userEvent.setup();
+    const { container } = await renderInvitations();
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(error)).toBeInTheDocument();
+    const field = screen.getByLabelText(messages.linkValidityLabel);
+    expect(field).toHaveValue(99);
+    expect(field).toHaveFocus();
+    expect(screen.queryByText(messages.linkValiditySaved)).not.toBeInTheDocument();
+    expect(await violations(container)).toEqual([]);
   });
 });
 

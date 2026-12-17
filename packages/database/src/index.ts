@@ -6,5 +6,6 @@ export {
   authSessions,
   authTokens,
   rateLimits,
+  settings,
   users,
 } from "./schema.ts";

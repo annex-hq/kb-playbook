@@ -30,6 +30,7 @@ import { createMembers, lockAccounts } from "./members.ts";
 import type { MemberPrincipal, Principal, Profile } from "./principal.ts";
 import { anonymous, requireMember, requireSession } from "./principal.ts";
 import type { RateLimit, RateLimitResult } from "./rate-limit.ts";
+import { createSettings } from "./settings.ts";
 import { bearerToken, createTokens } from "./tokens.ts";
 
 /** Failed or not, an attempt counts: at most 5 per 15 minutes for one login and for the setup secret. */
@@ -280,6 +281,7 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
 
   const invitations = createInvitations({ db, clock });
   const members = createMembers({ db, clock });
+  const settings = createSettings({ db, clock });
 
   /**
    * Creates the account of an invitee, with the invitation's profile, and opens its session. Counts
@@ -432,6 +434,7 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     changePassword,
     ...invitations,
     ...members,
+    ...settings,
     acceptInvitation,
   };
 }

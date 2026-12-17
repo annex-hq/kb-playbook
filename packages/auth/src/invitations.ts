@@ -5,9 +5,8 @@ import { newToken, sha256Hex } from "./crypto.ts";
 import { NotFoundError, ValidationError } from "./errors.ts";
 import type { Principal, Profile } from "./principal.ts";
 import { requireAdmin } from "./principal.ts";
+import { readInvitationValidityDays } from "./settings.ts";
 
-/** An invitation is valid 3 days. */
-export const INVITATION_LIFETIME_SECONDS = 3 * 24 * 60 * 60;
 const PROFILES: readonly Profile[] = ["member", "admin"];
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -72,7 +71,8 @@ export function createInvitations({ db, clock }: Dependencies) {
     }
     const token = newToken();
     const now = clock();
-    const expiresAt = new Date(now.getTime() + INVITATION_LIFETIME_SECONDS * 1000);
+    const days = await readInvitationValidityDays(db);
+    const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
     const [row] = await db
       .insert(authInvitations)
       .values({

@@ -1,6 +1,17 @@
-import type { createAuth, Principal, Profile } from "@annex-hq/auth";
+import {
+  type createAuth,
+  INVITATION_VALIDITY_MAX_DAYS,
+  type Principal,
+  type Profile,
+  ValidationError,
+} from "@annex-hq/auth";
+import { messages } from "../../../messages/en";
+import type { ValidityState } from "./form-state";
 
-type Auth = Pick<ReturnType<typeof createAuth>, "createInvitation" | "revokeInvitation">;
+type Auth = Pick<
+  ReturnType<typeof createAuth>,
+  "createInvitation" | "revokeInvitation" | "setInvitationValidityDays"
+>;
 
 /** The invitation behaviour of the Accounts screen, on injected services and principal. */
 export function createInvitationActions({
@@ -25,5 +36,17 @@ export function createInvitationActions({
     await auth.revokeInvitation(await principal(), { id });
   }
 
-  return { create, revoke };
+  async function setValidity(data: FormData): Promise<ValidityState> {
+    const value = String(data.get("days") ?? "");
+    try {
+      // The service refuses anything that is not a whole number of days in range.
+      await auth.setInvitationValidityDays(await principal(), { days: Number(value) });
+      return {};
+    } catch (error) {
+      if (!(error instanceof ValidationError)) throw error;
+      return { error: messages.linkValidityInvalid(INVITATION_VALIDITY_MAX_DAYS), value };
+    }
+  }
+
+  return { create, revoke, setValidity };
 }
