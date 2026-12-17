@@ -13,6 +13,7 @@ const titles: Record<string, string> = {
 export function ScreenTitle({ fallback }: { fallback: string }) {
   const path = usePathname() ?? "";
   if (path.startsWith("/entries/") && path.endsWith("/edit")) return messages.editEntryTitle;
+  if (path.startsWith("/entries/") && path.endsWith("/history")) return messages.historyTitle;
   if (path.startsWith("/entries/")) return messages.entryTitle;
   return titles[path] ?? fallback;
 }

@@ -23,3 +23,5 @@ export const deleteEntry: ReturnType<typeof createKnowledge>["deleteEntry"] = (.
   knowledge().deleteEntry(...args);
 export const updateEntry: ReturnType<typeof createKnowledge>["updateEntry"] = (...args) =>
   knowledge().updateEntry(...args);
+export const getEntryHistory: ReturnType<typeof createKnowledge>["getEntryHistory"] = (...args) =>
+  knowledge().getEntryHistory(...args);

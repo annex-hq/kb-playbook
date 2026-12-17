@@ -7,7 +7,7 @@ import {
   requireMember,
 } from "@annex-hq/auth";
 import { entries, entryHistory, users } from "@annex-hq/database";
-import { and, eq, or } from "drizzle-orm";
+import { and, desc, eq, lt, or } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { ConflictError } from "./errors.ts";
 import { type EntryInput, parseEntry, type UpdateEntryInput } from "./input.ts";
@@ -35,6 +35,23 @@ export type EntrySummary = {
   private: boolean;
 };
 
+/** One write of an entry: who, what, which fields, when. */
+export type HistoryLine = {
+  id: number;
+  createdAt: Date;
+  /** Current display name of the member who wrote. */
+  userName: string;
+  action: (typeof entryHistory.$inferSelect)["action"];
+  /** Names of the changed fields. */
+  fields: string[];
+};
+
+export type HistoryPage = {
+  lines: HistoryLine[];
+  /** Whether older lines follow the last one. */
+  hasMore: boolean;
+};
+
 type Dependencies = {
   db: PgDatabase<PgQueryResultHKT>;
   clock?: () => Date;
@@ -45,6 +62,9 @@ const byTitle = new Intl.Collator("en");
 /** Days after its last verification during which an entry counts as verified. */
 const VERIFICATION_DAYS = 180;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Lines of one page of a history. */
+const HISTORY_PAGE_SIZE = 100;
 
 function isSlugTaken(error: unknown): boolean {
   for (let current = error; current instanceof Error; current = current.cause) {
@@ -145,6 +165,44 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
     const member = await requireReader(principal);
     const entry = await readEntry(member, slug);
     return { ...entry, canMakePrivate: canMakePrivate(member, entry) };
+  }
+
+  /**
+   * The history of a visible entry, most recent first: at most 100 lines, those older than the line
+   * `cursor` when given. It follows the current visibility of the entry, whatever it was when a line
+   * was written.
+   */
+  async function getEntryHistory(
+    principal: Principal,
+    slug: string,
+    cursor?: number,
+  ): Promise<HistoryPage> {
+    const member = await requireReader(principal);
+    const [entry] = await db
+      .select({ id: entries.id })
+      .from(entries)
+      .where(and(eq(entries.slug, slug), visibleTo(member)));
+    if (!entry) throw new NotFoundError("Entry not found");
+    // By id, the order of writing: unique, so a page neither repeats nor skips a line.
+    const rows = await db
+      .select({
+        id: entryHistory.id,
+        createdAt: entryHistory.createdAt,
+        userName: users.displayName,
+        action: entryHistory.action,
+        fields: entryHistory.fields,
+      })
+      .from(entryHistory)
+      .innerJoin(users, eq(users.id, entryHistory.userId))
+      .where(
+        and(
+          eq(entryHistory.entryId, entry.id),
+          cursor === undefined ? undefined : lt(entryHistory.id, cursor),
+        ),
+      )
+      .orderBy(desc(entryHistory.id))
+      .limit(HISTORY_PAGE_SIZE + 1);
+    return { lines: rows.slice(0, HISTORY_PAGE_SIZE), hasMore: rows.length > HISTORY_PAGE_SIZE };
   }
 
   /**
@@ -264,6 +322,7 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
     deleteEntry,
     getEntry,
     getEntryForEdit,
+    getEntryHistory,
     listEntries,
     updateEntry,
     verifyEntry,

@@ -165,6 +165,14 @@ describe("entry page", () => {
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/entries/env/edit");
   });
 
+  it("offers to read the history", async () => {
+    await renderScreen();
+    expect(screen.getByRole("link", { name: "History" })).toHaveAttribute(
+      "href",
+      "/entries/env/history",
+    );
+  });
+
   it("says that the entry was saved, and takes the flag off the address", async () => {
     window.history.replaceState(null, "", "/entries/env?saved=1");
     render(

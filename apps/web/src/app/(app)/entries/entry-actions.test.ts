@@ -165,3 +165,18 @@ describe.each(["verify", "remove"] as const)("%s", (action) => {
     expect(await actions[action]("env-vars")).toEqual({ redirect: "/entries/env-vars" });
   });
 });
+
+describe("history", () => {
+  test("gives the lines after the cursor, and null once the entry is not found", async () => {
+    await actions.create(form());
+    await actions.verify("env-vars");
+    const { lines } = await knowledge.getEntryHistory(ada, "env-vars");
+
+    expect(await actions.history("env-vars", lines[0]?.id as number)).toEqual({
+      lines: [lines[1]],
+      hasMore: false,
+    });
+    await knowledge.deleteEntry(ada, "env-vars");
+    expect(await actions.history("env-vars", lines[0]?.id as number)).toBeNull();
+  });
+});

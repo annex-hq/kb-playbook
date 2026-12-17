@@ -15,7 +15,7 @@ Rules every screen follows. Feature need analysis relies on them; the tokens and
 
 - No font is loaded: the system font stack is used.
 - Server components by default; a component is a client component only when it needs state or events (such as the navigation drawer, `apps/web/src/components/NavDrawer.tsx`).
-- The home page and the entry page are server components: beyond the drawer and the screen title, only the toast of a new entry runs on the client.
+- The home page and the entry page are server components: beyond the drawer and the screen title, only the entry actions and the toast run on the client.
 
 ## SEO
 

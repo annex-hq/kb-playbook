@@ -666,3 +666,132 @@ describe("verification and deletion", () => {
     );
   });
 });
+
+describe("history reading", () => {
+  const slug = "environment-variables";
+  const read = (principal: Principal = ada, cursor?: number) =>
+    knowledge.getEntryHistory(principal, slug, cursor);
+  const update = async (values: Partial<EntryInput>) => {
+    const { updatedAt } = await knowledge.getEntry(ada, slug);
+    await knowledge.updateEntry(ada, slug, {
+      ...required,
+      private: false,
+      status: "draft",
+      ...values,
+      expectedUpdatedAt: updatedAt,
+    });
+  };
+
+  test("gives the lines most recent first, with date, name, action and changed fields", async () => {
+    await create({ private: false });
+    await update({ title: "Env", rule: "Once" });
+    const bob = await newMember("Bob");
+    await knowledge.verifyEntry(bob, slug);
+
+    expect(await read()).toEqual({
+      lines: [
+        {
+          id: 3,
+          createdAt: now,
+          userName: "Bob",
+          action: "update",
+          fields: ["verifiedAt"],
+        },
+        {
+          id: 2,
+          createdAt: new Date(now.getTime() + 1),
+          userName: "Ada",
+          action: "update",
+          fields: ["title", "rule"],
+        },
+        { id: 1, createdAt: now, userName: "Ada", action: "create", fields: [] },
+      ],
+      hasMore: false,
+    });
+  });
+
+  test("gives 150 lines as 100 then 50, with no duplicate or gap", async () => {
+    await create();
+    const [entry] = await stored();
+    await db.insert(entryHistory).values(
+      Array.from({ length: 149 }, () => ({
+        entryId: entry?.id as string,
+        userId: ada.member.userId,
+        action: "update" as const,
+        fields: ["rule"],
+        createdAt: now,
+      })),
+    );
+
+    const first = await read();
+    const second = await read(ada, first.lines.at(-1)?.id);
+
+    expect([first.lines.length, first.hasMore]).toEqual([100, true]);
+    expect([second.lines.length, second.hasMore]).toEqual([50, false]);
+    expect([...first.lines, ...second.lines].map((line) => line.id)).toEqual(
+      Array.from({ length: 150 }, (_, index) => 150 - index),
+    );
+  });
+
+  test("says that no line follows a history of exactly 100", async () => {
+    await create();
+    for (let count = 1; count < 100; count++) await knowledge.verifyEntry(ada, slug);
+    const page = await read();
+    expect([page.lines.length, page.hasMore]).toEqual([100, false]);
+  });
+
+  test("names a renamed member by the new name, as the owner too", async () => {
+    await create();
+    await rename(ada.member.userId, "Countess");
+
+    expect((await read()).lines).toMatchObject([{ userName: "Countess" }]);
+    expect((await knowledge.getEntry(ada, slug)).authorName).toBe("Countess");
+  });
+
+  test("starts anew for a slug used again", async () => {
+    await create();
+    await knowledge.verifyEntry(ada, slug);
+    await knowledge.deleteEntry(ada, slug);
+    await expect(read()).rejects.toThrow(new NotFoundError("Entry not found"));
+
+    await create();
+    expect((await read()).lines).toMatchObject([{ action: "create" }]);
+  });
+
+  test("of a private entry is for its author only, and shows its lines once shared", async () => {
+    await create();
+    await knowledge.verifyEntry(ada, slug);
+    const bob = await newMember("Bob");
+    const admin = await newMember("Root", "admin");
+    const impersonating: Principal = { ...bob, impersonatorId: admin.member.userId };
+    const asAuthor: Principal = { ...ada, impersonatorId: admin.member.userId };
+    const hidden = new NotFoundError("Entry not found");
+
+    for (const principal of [ada, readOnly(ada), asAuthor]) {
+      expect((await read(principal)).lines).toHaveLength(2);
+    }
+    for (const principal of [bob, readOnly(bob), admin, impersonating]) {
+      await expect(read(principal)).rejects.toThrow(hidden);
+    }
+    await expect(knowledge.getEntryHistory(bob, "missing")).rejects.toThrow(hidden);
+
+    await update({ private: false });
+    for (const principal of [ada, bob, readOnly(bob), admin, impersonating]) {
+      expect((await read(principal)).lines.map((line) => line.fields)).toEqual([
+        ["private"],
+        ["verifiedAt"],
+        [],
+      ]);
+    }
+  });
+
+  test("is refused to anonymous and deactivated callers", async () => {
+    await create({ private: false });
+    const bob = await newMember("Bob");
+    await deactivate(bob.member.userId);
+
+    for (const principal of [anonymous, bob, readOnly(bob)]) {
+      await expect(read(principal)).rejects.toThrow(AuthenticationError);
+    }
+  });
+});

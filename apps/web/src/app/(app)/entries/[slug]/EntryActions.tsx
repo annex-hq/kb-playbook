@@ -75,6 +75,9 @@ export function EntryActions({ slug, title }: { slug: string; title: string }) {
           <Button variant="secondary" loading={verifying} onClick={verify}>
             {messages.verifyEntry}
           </Button>
+          <a href={`/entries/${slug}/history`} className={linkClass}>
+            {messages.historyTitle}
+          </a>
           <Button variant="secondary" onClick={() => setConfirming(true)}>
             {messages.deleteEntry}
           </Button>

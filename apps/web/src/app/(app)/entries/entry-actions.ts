@@ -7,7 +7,7 @@ import type { EntryFormState, EntryFormValues } from "./form-state";
 
 type Knowledge = Pick<
   ReturnType<typeof createKnowledge>,
-  "createEntry" | "deleteEntry" | "updateEntry" | "verifyEntry"
+  "createEntry" | "deleteEntry" | "getEntryHistory" | "updateEntry" | "verifyEntry"
 >;
 
 function readValues(data: FormData): EntryFormValues {
@@ -128,5 +128,15 @@ export function createEntryActions({
     return act(slug, write, "/?deleted=1");
   }
 
-  return { create, update, verify, remove };
+  /** The page of history after the line `cursor`; `null` once the entry is not found. */
+  async function history(slug: string, cursor: number) {
+    try {
+      return await knowledge.getEntryHistory(await principal(), slug, cursor);
+    } catch (error) {
+      if (!(error instanceof NotFoundError)) throw error;
+      return null;
+    }
+  }
+
+  return { create, update, verify, remove, history };
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import type { HistoryPage } from "@annex-hq/knowledge";
 import * as knowledge from "@annex-hq/knowledge";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -41,4 +42,8 @@ export async function deleteEntryAction(slug: string): Promise<void> {
   revalidatePath("/");
   revalidatePath(`/entries/${slug}`);
   redirect(outcome.redirect);
+}
+
+export async function loadHistoryAction(slug: string, cursor: number): Promise<HistoryPage | null> {
+  return createEntryActions({ knowledge, principal: getPrincipal }).history(slug, cursor);
 }

@@ -13,6 +13,9 @@ it.each([
   "entries/[slug]/EntryToast.tsx",
   "entries/[slug]/EntryActions.tsx",
   "entries/[slug]/edit/page.tsx",
+  "entries/[slug]/history/page.tsx",
+  "entries/[slug]/history/HistoryList.tsx",
+  "entries/[slug]/history/error.tsx",
 ])("%s uses role tokens only", (name) => {
   expect(findColourViolations(readFileSync(join(import.meta.dirname, name), "utf8"))).toEqual([]);
 });
