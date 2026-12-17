@@ -29,6 +29,7 @@ vi.mock("./actions", () => ({
   revokeInvitationAction: vi.fn(),
   deactivateMemberAction: vi.fn(),
   reactivateMemberAction: vi.fn(),
+  setInvitationValidityAction: vi.fn(),
 }));
 vi.mock("../../(auth)/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("../../../lib/principal", () => ({ getPrincipal: async () => server.principal }));
@@ -41,6 +42,10 @@ vi.mock("@annex-hq/auth", async (importOriginal) => {
     listInvitations: async (principal: Principal) => {
       auth.requireAdmin(principal);
       return [...server.invitations];
+    },
+    getInvitationValidityDays: async (principal: Principal) => {
+      auth.requireAdmin(principal);
+      return 3;
     },
     listMembers: async (principal: Principal) => {
       auth.requireAdmin(principal);
