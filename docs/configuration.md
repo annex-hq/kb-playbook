@@ -26,6 +26,6 @@ A ticket that adds a variable updates `env.ts`, `.env.example`, `turbo.json` whe
 
 ## Application settings
 
-Settings an admin can change live in a `settings` database table with a default in code, never in the environment: application name (default "Knowledge base", 60 characters max), invitation link validity (default 3 days), days before an entry is flagged not verified (default 180).
+Settings an admin can change live in a `settings` database table with a default in code, never in the environment. The invitation link validity (default 3 days) is the only one. The application name, "Knowledge base", is a constant of the interface messages.
 
 The `settings` table (`key`, `value` as JSON) holds a row only for a setting an admin changed. The invitation link validity has the key `invitation_validity_days`, a whole number from 1 to 30, set in the Invitations tab of `/accounts` (see [authentication.md](authentication.md)).
