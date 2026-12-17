@@ -1,0 +1,94 @@
+// @vitest-environment jsdom
+import { render, screen, within } from "@testing-library/react";
+import axe from "axe-core";
+import { describe, expect, it } from "vitest";
+import { Markdown } from "./Markdown";
+
+const view = (text: string) => render(<Markdown>{text}</Markdown>).container;
+
+describe("Markdown", () => {
+  it("renders GFM tables and code blocks, both scrollable, without axe violation", async () => {
+    const container = view(
+      "| Name | Value |\n| --- | --- |\n| a | 1 |\n\n```ts\nconst a = 1;\n```\n\n- [x] done\n- [ ] left",
+    );
+    const table = screen.getByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
+    expect(within(table).getByRole("cell", { name: "1" })).toBeInTheDocument();
+    expect(table.parentElement).toHaveClass("markdown-table");
+    expect(table.parentElement).toHaveAttribute("tabindex", "0");
+    expect(container.querySelector("pre > code")).toHaveTextContent("const a = 1;");
+    expect(container.querySelector("pre")).toHaveAttribute("tabindex", "0");
+    const result = await axe.run(container, {
+      // A fragment has no landmark of its own.
+      rules: { region: { enabled: false }, "color-contrast": { enabled: false } },
+    });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  it("puts the headings of a text below those of the screen", () => {
+    view("# Top\n\n## Under");
+    expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Top");
+    expect(screen.getByRole("heading", { level: 4 })).toHaveTextContent("Under");
+  });
+
+  it("ignores raw HTML", () => {
+    const container = view(
+      'Before <img src="https://evil.example/a.png" onerror="alert(1)"> after\n\n<script>alert(1)</script>\n\n<iframe src="https://evil.example"></iframe>',
+    );
+    expect(container.querySelector("img, script, iframe")).toBeNull();
+    expect(container.textContent).toContain("Before");
+    expect(container.textContent).not.toContain("<");
+  });
+
+  it.each([
+    "[bad](javascript:alert(1))",
+    "[bad](JavaScript:alert(1))",
+    "[bad](data:text/html;base64,PHNjcmlwdD4=)",
+    "[bad][ref]\n\n[ref]: javascript:alert(1)",
+  ])("leaves only the text of %j", (text) => {
+    const container = view(text);
+    expect(container.querySelector("a")).toBeNull();
+    expect(container).toHaveTextContent("bad");
+    expect(container.innerHTML).not.toMatch(/javascript:|data:/i);
+  });
+
+  it.each(["https://evil.example/a.png", "//evil.example/a.png"])(
+    "shows the image %s as a link, loading nothing",
+    (address) => {
+      const container = view(`![diagram](${address})`);
+      expect(container.querySelector("img")).toBeNull();
+      expect(screen.getByRole("link", { name: "diagram" })).toHaveAttribute("href", address);
+    },
+  );
+
+  it("shows a data image as its text, loading nothing", () => {
+    const container = view("![](data:image/png;base64,iVBORw0KGgo=)");
+    expect(container.querySelector("img, a")).toBeNull();
+    expect(container).toHaveTextContent("Image");
+    expect(container.innerHTML).not.toContain("data:");
+  });
+
+  it("keeps one link for a linked image", () => {
+    const container = view("[![badge](https://evil.example/a.png)](https://example.com)");
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelectorAll("a")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "badge" })).toHaveAttribute(
+      "href",
+      "https://example.com",
+    );
+  });
+
+  it("gives the footnotes of two texts distinct anchors", () => {
+    const { container } = render(
+      <>
+        <Markdown>{"One[^1]\n\n[^1]: a"}</Markdown>
+        <Markdown>{"Two[^1]\n\n[^1]: b"}</Markdown>
+      </>,
+    );
+    const ids = [...container.querySelectorAll("[id]")].map((element) => element.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const reference of container.querySelectorAll("[aria-describedby]")) {
+      expect(ids).toContain(reference.getAttribute("aria-describedby"));
+    }
+  });
+});

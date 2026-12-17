@@ -19,12 +19,13 @@ export function TextArea({
   defaultValue,
   onChange,
   disabled,
+  externalLabel = false,
   rows = 4,
   ...rest
 }: TextAreaProps) {
   const { length, count } = useLength(value, defaultValue);
   return (
-    <FieldFrame {...{ label, help, error, limit, length, id, disabled }}>
+    <FieldFrame {...{ label, help, error, limit, length, id, disabled, externalLabel }}>
       {(control) => (
         <textarea
           {...rest}

@@ -10,6 +10,8 @@ export interface ControlProps {
   error?: string;
   /** Character limit. The counter shows from 80% of it and turns `danger` beyond it. */
   limit?: number;
+  /** The label is rendered by the caller, tied to the control by its `id`. */
+  externalLabel?: boolean;
 }
 
 export interface FieldProps
@@ -50,6 +52,7 @@ export function FieldFrame({
   length = 0,
   id,
   disabled,
+  externalLabel,
   children,
 }: ControlProps & {
   length?: number;
@@ -81,9 +84,11 @@ export function FieldFrame({
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={inputId} className="font-semibold">
-        {label}
-      </label>
+      {externalLabel ? null : (
+        <label htmlFor={inputId} className="font-semibold">
+          {label}
+        </label>
+      )}
       {help ? (
         <p id={helpId} className="text-sm text-text-muted">
           {help}

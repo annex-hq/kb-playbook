@@ -98,13 +98,28 @@ describe("entry page", () => {
     ]);
     const rule = article.getByText(/Validate it/);
     expect(rule.textContent).toBe("Validate it\nonce");
-    expect(rule).toHaveClass("whitespace-pre-wrap");
-    // Markdown is plain text.
-    expect(article.getByText("**Details**")).toBeInTheDocument();
+    expect(article.getByText("Details").tagName).toBe("STRONG");
     expect(
       within(screen.getByRole("banner")).getByText("Entry", { selector: "p" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Entry created")).not.toBeInTheDocument();
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it.each([
+    ["Rule", "rule"],
+    ["Rationale", "rationale"],
+    ["Alternatives", "alternatives"],
+    ["Body", "body"],
+  ])("renders %s as GFM, with its table and its code block", async (label, field) => {
+    getEntry.mockResolvedValue({
+      ...entry,
+      [field]: "| a |\n| --- |\n| 1 |\n\n```\ncode\n```",
+    });
+    const { container } = await renderScreen();
+    const section = screen.getByRole("heading", { name: label }).closest("section") as HTMLElement;
+    expect(within(section).getByRole("table")).toBeInTheDocument();
+    expect(section.querySelector("pre > code")).toHaveTextContent("code");
     expect(await violations(container)).toEqual([]);
   });
 

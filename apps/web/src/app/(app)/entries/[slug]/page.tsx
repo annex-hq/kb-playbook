@@ -1,6 +1,7 @@
 import { NotFoundError } from "@annex-hq/auth";
 import { type Entry, getEntry } from "@annex-hq/knowledge";
 import { notFound } from "next/navigation";
+import { Markdown } from "../../../../components/Markdown";
 import { getPrincipal } from "../../../../lib/principal";
 import { messages } from "../../../../messages/en";
 import { DateValue } from "../../accounts/DateValue";
@@ -14,6 +15,8 @@ const SECTIONS = [
   "alternatives",
   "body",
 ] as const;
+
+const MARKDOWN = new Set<string>(["rule", "rationale", "alternatives", "body"]);
 
 const badgeClass = "rounded-pill border border-border-strong px-2 text-sm";
 
@@ -55,7 +58,11 @@ export default async function EntryPage({
         entry[section] === null ? null : (
           <section key={section} className="flex flex-col gap-2">
             <h2 className="text-xl font-semibold">{messages.entryFieldLabels[section]}</h2>
-            <p className="whitespace-pre-wrap">{entry[section]}</p>
+            {MARKDOWN.has(section) ? (
+              <Markdown>{entry[section]}</Markdown>
+            ) : (
+              <p className="whitespace-pre-wrap">{entry[section]}</p>
+            )}
           </section>
         ),
       )}

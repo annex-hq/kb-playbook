@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import type { MemberPrincipal } from "@annex-hq/auth";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import AppLayout from "../layout";
 import NewEntryPage from "../new-entry/page";
 import { newEntryForm } from "./form-state";
@@ -153,5 +153,182 @@ describe("creation form", () => {
     expect(data.get("status")).toBe("active");
     expect(data.has("private")).toBe(false);
     expect(await violations(container)).toEqual([]);
+  });
+});
+
+const tab = (label: string, name: "Write" | "Preview") =>
+  within(screen.getByRole("tablist", { name: `${label} editor` })).getByRole("tab", { name });
+
+describe("Markdown fields", () => {
+  it.each(["Rule", "Rationale", "Alternatives", "Body"])(
+    "previews %s and keeps its text across the tabs",
+    async (label) => {
+      const user = userEvent.setup();
+      const { container } = await renderScreen();
+
+      await user.type(field(label), "**bold** text");
+      await user.click(tab(label, "Preview"));
+      expect(tab(label, "Preview")).toHaveAttribute("aria-selected", "true");
+      const preview = screen.getByRole("tabpanel", { name: "Preview" });
+      expect(within(preview).getByText("bold").tagName).toBe("STRONG");
+      expect(field(label)).not.toBeVisible();
+      expect(await violations(container)).toEqual([]);
+
+      await user.keyboard("{ArrowLeft}");
+      expect(tab(label, "Write")).toHaveFocus();
+      expect(field(label)).toBeVisible();
+      expect(field(label)).toHaveValue("**bold** text");
+    },
+  );
+
+  it("submits the text of a field left on Preview, and shows its field again on an error", async () => {
+    createEntryAction.mockImplementation(async (_state, data: FormData) => ({
+      errors: { rule: "Enter the rule" },
+      values: { ...newEntryForm.values, rule: String(data.get("rule")) },
+    }));
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await user.type(field("Rule"), "Kept");
+    await user.type(field("Body"), "Also kept");
+    await user.click(tab("Rule", "Preview"));
+    await user.click(tab("Body", "Preview"));
+    await submit();
+
+    expect(await screen.findByText("Enter the rule")).toBeInTheDocument();
+    const data: FormData = createEntryAction.mock.calls[0]?.[1];
+    expect(data.get("rule")).toBe("Kept");
+    expect(data.get("body")).toBe("Also kept");
+    expect(tab("Rule", "Write")).toHaveAttribute("aria-selected", "true");
+    expect(field("Rule")).toHaveFocus();
+    expect(tab("Body", "Preview")).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+/** Whether the browser would prompt before closing or reloading the tab. */
+const prompts = () => {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+
+const homeLink = () =>
+  within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("link", {
+    name: "Home",
+  });
+
+/** Records the clicks and submits that reach the page, and keeps jsdom from navigating. */
+function reached(type: "click" | "submit") {
+  const listener = vi.fn((event: Event) => event.preventDefault());
+  document.addEventListener(type, listener);
+  onTestFinished(() => document.removeEventListener(type, listener));
+  return () =>
+    listener.mock.calls.filter(([event]) =>
+      type === "submit" ? true : (event.target as Element).closest("a"),
+    ).length;
+}
+
+describe("unsaved input", () => {
+  it("leaves an untouched form without any warning", async () => {
+    const added = vi.spyOn(window, "addEventListener");
+    const followed = reached("click");
+    await renderScreen();
+
+    await userEvent.click(homeLink());
+
+    expect(followed()).toBe(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(added.mock.calls.map(([type]) => type)).not.toContain("beforeunload");
+    expect(prompts()).toBe(false);
+    added.mockRestore();
+  });
+
+  it("registers the browser prompt only while the form differs from what it loaded", async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await user.type(field("Title"), "a");
+    expect(prompts()).toBe(true);
+    await user.clear(field("Title"));
+    expect(prompts()).toBe(false);
+    await user.click(screen.getByRole("switch", { name: "Private" }));
+    expect(prompts()).toBe(true);
+    await user.click(screen.getByRole("switch", { name: "Private" }));
+    expect(prompts()).toBe(false);
+  });
+
+  it("asks before following a link, and stays with the values or leaves", async () => {
+    const user = userEvent.setup();
+    const followed = reached("click");
+    await renderScreen();
+    await user.type(field("Rule"), "Unsaved");
+
+    await user.click(homeLink());
+    expect(screen.getByRole("dialog", { name: "Leave without saving?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Stay" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(followed()).toBe(0);
+    expect(field("Rule")).toHaveValue("Unsaved");
+
+    await user.click(homeLink());
+    await user.click(screen.getByRole("button", { name: "Leave" }));
+    expect(followed()).toBe(1);
+    // The choice is made: the browser does not ask a second time.
+    expect(prompts()).toBe(false);
+  });
+
+  it("asks on the logo, a drawer link and a link of the preview", async () => {
+    const user = userEvent.setup();
+    const followed = reached("click");
+    await renderScreen();
+    fireEvent.input(field("Body"), { target: { value: "[out](https://example.com)" } });
+    await user.click(tab("Body", "Preview"));
+    const stay = () => user.click(screen.getByRole("button", { name: "Stay" }));
+
+    await user.click(screen.getByRole("link", { name: "out" }));
+    await stay();
+    await user.click(screen.getByRole("link", { name: "Knowledge base" }));
+    await stay();
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    const drawer = screen.getByRole("dialog", { name: "Menu" });
+    await user.click(within(drawer).getByRole("link", { name: "Account" }));
+    expect(screen.getByRole("dialog", { name: "Leave without saving?" })).toBeInTheDocument();
+    await stay();
+    expect(followed()).toBe(0);
+  });
+
+  it("asks before signing out", async () => {
+    const user = userEvent.setup();
+    const submitted = reached("submit");
+    await renderScreen();
+    await user.type(field("Title"), "Unsaved");
+
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await user.click(screen.getByRole("button", { name: "Stay" }));
+    expect(submitted()).toBe(0);
+
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    await user.click(screen.getByRole("button", { name: "Leave" }));
+    expect(submitted()).toBe(1);
+  });
+
+  it("does not warn while the entry is saved, and warns again if it is refused", async () => {
+    let answer: (state: unknown) => void = () => {};
+    createEntryAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    await renderScreen();
+    await user.type(field("Title"), "Env");
+
+    await submit();
+    expect(prompts()).toBe(false);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await act(async () => answer({ errors: { slug: "Taken" }, values: newEntryForm.values }));
+    expect(prompts()).toBe(true);
   });
 });

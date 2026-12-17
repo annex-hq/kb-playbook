@@ -5,6 +5,8 @@ import { type FormEvent, startTransition, useActionState, useState } from "react
 import { Banner } from "../../../components/Banner";
 import { Button } from "../../../components/Button";
 import { Field } from "../../../components/Field";
+import { LeaveWarning } from "../../../components/LeaveWarning";
+import { MarkdownField } from "../../../components/MarkdownField";
 import { Select } from "../../../components/Select";
 import { Switch } from "../../../components/Switch";
 import { TextArea } from "../../../components/TextArea";
@@ -69,8 +71,8 @@ export function EntryForm() {
       />
       <TextArea {...field("summary")} required rows={2} />
       <TextArea {...field("appliesWhen")} required rows={2} />
-      <TextArea {...field("rule")} required />
-      <TextArea {...field("rationale")} required />
+      <MarkdownField {...field("rule")} revealOn={state} required />
+      <MarkdownField {...field("rationale")} revealOn={state} required />
       <Field
         name="tags"
         label={labels.tags}
@@ -82,8 +84,8 @@ export function EntryForm() {
         className="font-mono"
       />
       <TextArea {...field("notAppliesWhen")} rows={2} />
-      <TextArea {...field("alternatives")} />
-      <TextArea {...field("body")} rows={8} />
+      <MarkdownField {...field("alternatives")} revealOn={state} />
+      <MarkdownField {...field("body")} revealOn={state} rows={8} />
       <Select
         name="status"
         label={labels.status}
@@ -108,6 +110,7 @@ export function EntryForm() {
           {messages.createEntrySubmit}
         </Button>
       </div>
+      <LeaveWarning form={form} saving={pending} />
     </form>
   );
 }
