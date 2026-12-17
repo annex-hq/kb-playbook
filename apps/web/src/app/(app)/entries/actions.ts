@@ -1,6 +1,7 @@
 "use server";
 
 import * as knowledge from "@annex-hq/knowledge";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getPrincipal } from "../../../lib/principal";
 import { createEntryActions } from "./entry-actions";
@@ -27,4 +28,17 @@ export async function updateEntryAction(
   );
   if ("redirect" in outcome) redirect(outcome.redirect);
   return outcome;
+}
+
+export async function verifyEntryAction(slug: string): Promise<void> {
+  const outcome = await createEntryActions({ knowledge, principal: getPrincipal }).verify(slug);
+  revalidatePath(`/entries/${slug}`);
+  redirect(outcome.redirect);
+}
+
+export async function deleteEntryAction(slug: string): Promise<void> {
+  const outcome = await createEntryActions({ knowledge, principal: getPrincipal }).remove(slug);
+  revalidatePath("/");
+  revalidatePath(`/entries/${slug}`);
+  redirect(outcome.redirect);
 }

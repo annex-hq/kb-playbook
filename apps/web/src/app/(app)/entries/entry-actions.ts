@@ -5,7 +5,10 @@ import { messages } from "../../../messages/en";
 import { text } from "../../(auth)/auth-actions";
 import type { EntryFormState, EntryFormValues } from "./form-state";
 
-type Knowledge = Pick<ReturnType<typeof createKnowledge>, "createEntry" | "updateEntry">;
+type Knowledge = Pick<
+  ReturnType<typeof createKnowledge>,
+  "createEntry" | "deleteEntry" | "updateEntry" | "verifyEntry"
+>;
 
 function readValues(data: FormData): EntryFormValues {
   return {
@@ -100,5 +103,30 @@ export function createEntryActions({
     }
   }
 
-  return { create, update };
+  /** Runs `write`, then goes `to`; a vanished entry goes to its page, which says it is not found. */
+  async function act(
+    slug: string,
+    write: Promise<void>,
+    to: string,
+  ): Promise<{ redirect: string }> {
+    try {
+      await write;
+    } catch (error) {
+      if (!(error instanceof NotFoundError)) throw error;
+      return { redirect: `/entries/${slug}` };
+    }
+    return { redirect: to };
+  }
+
+  async function verify(slug: string) {
+    const write = knowledge.verifyEntry(await principal(), slug);
+    return act(slug, write, `/entries/${slug}?verified=1`);
+  }
+
+  async function remove(slug: string) {
+    const write = knowledge.deleteEntry(await principal(), slug);
+    return act(slug, write, "/?deleted=1");
+  }
+
+  return { create, update, verify, remove };
 }

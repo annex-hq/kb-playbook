@@ -1,4 +1,12 @@
-export { createEntry, getEntry, getEntryForEdit, listEntries, updateEntry } from "./default.ts";
+export {
+  createEntry,
+  deleteEntry,
+  getEntry,
+  getEntryForEdit,
+  listEntries,
+  updateEntry,
+  verifyEntry,
+} from "./default.ts";
 export type { ConflictCode, Problem } from "./errors.ts";
 export { ConflictError, EntryValidationError } from "./errors.ts";
 export type { EntryInput, UpdateEntryInput } from "./input.ts";

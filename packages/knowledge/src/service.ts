@@ -16,6 +16,8 @@ import type { EntryStatus } from "./rules.ts";
 export type Entry = typeof entries.$inferSelect & {
   /** Current display name of the original author. */
   authorName: string;
+  /** Whole days since the last verification once there are more than 180 of them, else `null`. */
+  notVerifiedDays: number | null;
 };
 
 /** An entry with what its form needs to know about the caller. */
@@ -39,6 +41,10 @@ type Dependencies = {
 };
 
 const byTitle = new Intl.Collator("en");
+
+/** Days after its last verification during which an entry counts as verified. */
+const VERIFICATION_DAYS = 180;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function isSlugTaken(error: unknown): boolean {
   for (let current = error; current instanceof Error; current = current.cause) {
@@ -121,7 +127,12 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
       .innerJoin(users, eq(users.id, entries.authorId))
       .where(and(eq(entries.slug, slug), visibleTo(member)));
     if (!row) throw new NotFoundError("Entry not found");
-    return { ...row.entry, authorName: row.authorName };
+    const days = Math.floor((clock().getTime() - row.entry.verifiedAt.getTime()) / DAY_MS);
+    return {
+      ...row.entry,
+      authorName: row.authorName,
+      notVerifiedDays: days > VERIFICATION_DAYS ? days : null,
+    };
   }
 
   /** The visible entry of `slug`; a missing one and a hidden one give the same `NotFoundError`. */
@@ -186,6 +197,49 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
     return { slug };
   }
 
+  /**
+   * Marks a visible entry as verified now and writes its `update` history line. Nothing else moves,
+   * `updatedAt` included, so it applies whatever version the caller last read.
+   */
+  async function verifyEntry(principal: Principal, slug: string): Promise<void> {
+    const member = await requireWriter(principal);
+    const now = clock();
+    await db.transaction(async (tx) => {
+      const [entry] = await tx
+        .update(entries)
+        .set({ verifiedAt: now })
+        .where(and(eq(entries.slug, slug), visibleTo(member)))
+        .returning({ id: entries.id });
+      if (!entry) throw new NotFoundError("Entry not found");
+      await tx.insert(entryHistory).values({
+        entryId: entry.id,
+        userId: member.userId,
+        action: "update",
+        fields: ["verifiedAt"],
+        createdAt: now,
+      });
+    });
+  }
+
+  /** Deletes a visible entry for good and writes its `delete` history line; earlier lines stay. */
+  async function deleteEntry(principal: Principal, slug: string): Promise<void> {
+    const member = await requireWriter(principal);
+    await db.transaction(async (tx) => {
+      const [entry] = await tx
+        .delete(entries)
+        .where(and(eq(entries.slug, slug), visibleTo(member)))
+        .returning({ id: entries.id });
+      if (!entry) throw new NotFoundError("Entry not found");
+      await tx.insert(entryHistory).values({
+        entryId: entry.id,
+        userId: member.userId,
+        action: "delete",
+        fields: [],
+        createdAt: clock(),
+      });
+    });
+  }
+
   /** The entries the caller may see, by title, A to Z. */
   async function listEntries(principal: Principal): Promise<EntrySummary[]> {
     const member = await requireReader(principal);
@@ -205,5 +259,13 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
     );
   }
 
-  return { createEntry, getEntry, getEntryForEdit, listEntries, updateEntry };
+  return {
+    createEntry,
+    deleteEntry,
+    getEntry,
+    getEntryForEdit,
+    listEntries,
+    updateEntry,
+    verifyEntry,
+  };
 }

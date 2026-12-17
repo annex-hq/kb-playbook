@@ -1,6 +1,6 @@
 import type { MemberPrincipal, Profile } from "@annex-hq/auth";
 import { sessionPrincipal } from "@annex-hq/auth/testing";
-import { entries, users } from "@annex-hq/database";
+import { users } from "@annex-hq/database";
 import { createTestDb } from "@annex-hq/database/testing";
 import { eq } from "drizzle-orm";
 import { createKnowledge } from "./service.ts";
@@ -34,10 +34,5 @@ export async function createTestKnowledge(options: { clock?: () => Date } = {}) 
     await db.update(users).set({ active: false }).where(eq(users.id, userId));
   }
 
-  /** Removes the row of an entry, for what happens to a form whose entry is deleted. */
-  async function deleteEntry(slug: string) {
-    await db.delete(entries).where(eq(entries.slug, slug));
-  }
-
-  return { knowledge, db, newMember, rename, deactivate, deleteEntry, reset, close };
+  return { knowledge, db, newMember, rename, deactivate, reset, close };
 }

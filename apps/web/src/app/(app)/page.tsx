@@ -1,11 +1,17 @@
 import { listEntries } from "@annex-hq/knowledge";
 import { getPrincipal } from "../../lib/principal";
 import { messages } from "../../messages/en";
+import { EntryToast } from "./entries/[slug]/EntryToast";
 
 const linkClass =
   "flex min-h-11 items-center font-semibold text-accent outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent";
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ deleted?: string }>;
+}) {
+  const { deleted } = await searchParams;
   const entries = await listEntries(await getPrincipal());
   return (
     <div className="flex max-w-reading flex-col gap-6">
@@ -32,6 +38,7 @@ export default async function Home() {
           ))}
         </ul>
       )}
+      {deleted ? <EntryToast message={messages.entryDeleted} /> : null}
     </div>
   );
 }

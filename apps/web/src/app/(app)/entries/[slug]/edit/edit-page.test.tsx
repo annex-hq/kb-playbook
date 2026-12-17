@@ -53,6 +53,7 @@ const entry: EditableEntry = {
   verifiedAt: new Date("2026-01-01T09:30:00Z"),
   createdAt: new Date("2026-01-01T09:30:00Z"),
   updatedAt: new Date("2026-01-01T09:30:00.123Z"),
+  notVerifiedDays: null,
   canMakePrivate: true,
 };
 

@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { createEntryActions } from "./entry-actions";
 import { newEntryForm } from "./form-state";
 
-const { knowledge, newMember, deleteEntry, reset, close } = await createTestKnowledge();
+const { knowledge, newMember, reset, close } = await createTestKnowledge();
 afterAll(close);
 
 let ada: MemberPrincipal;
@@ -129,7 +129,7 @@ describe("update", () => {
 
   test("keeps the typed values when the entry is deleted", async () => {
     const data = await edit({ rule: "Mine" });
-    await deleteEntry("env-vars");
+    await knowledge.deleteEntry(ada, "env-vars");
     expect(await actions.update("env-vars", data)).toEqual({
       errors: {},
       values: { ...typed, rule: "Mine" },
@@ -145,5 +145,23 @@ describe("update", () => {
       values: { ...typed, rule: "Mine" },
       refusal: "private_forbidden",
     });
+  });
+});
+
+describe.each(["verify", "remove"] as const)("%s", (action) => {
+  beforeEach(async () => {
+    await actions.create(form());
+  });
+
+  test("redirects with the toast flag", async () => {
+    expect(await actions[action]("env-vars")).toEqual({
+      redirect: action === "verify" ? "/entries/env-vars?verified=1" : "/?deleted=1",
+    });
+    expect(await knowledge.listEntries(ada)).toHaveLength(action === "verify" ? 1 : 0);
+  });
+
+  test("redirects to the not found entry page when the entry vanished", async () => {
+    await knowledge.deleteEntry(ada, "env-vars");
+    expect(await actions[action]("env-vars")).toEqual({ redirect: "/entries/env-vars" });
   });
 });

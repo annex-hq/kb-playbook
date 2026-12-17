@@ -13,10 +13,9 @@ import type { EntryInput, UpdateEntryInput } from "./input.ts";
 import { createTestKnowledge } from "./testing.ts";
 
 const now = new Date("2026-03-04T05:06:07.089Z");
-const { knowledge, db, newMember, rename, deactivate, deleteEntry, reset, close } =
-  await createTestKnowledge({
-    clock: () => now,
-  });
+const { knowledge, db, newMember, rename, deactivate, reset, close } = await createTestKnowledge({
+  clock: () => now,
+});
 afterAll(close);
 
 let ada: MemberPrincipal;
@@ -460,7 +459,7 @@ describe("update", () => {
 
   test.each(["deleted", "made private"])("does not find an entry %s meanwhile", async (kind) => {
     const stale = await edit({ title: "Mine" });
-    if (kind === "deleted") await deleteEntry("shared");
+    if (kind === "deleted") await knowledge.deleteEntry(ada, "shared");
     else await update({ private: true }, ada);
     const before = await snapshot();
 
@@ -496,5 +495,174 @@ describe("update", () => {
       kind === "read_only" ? ForbiddenError : AuthenticationError,
     );
     expect(await snapshot()).toEqual(before);
+  });
+});
+
+describe("verification and deletion", () => {
+  let bob: MemberPrincipal;
+  let admin: MemberPrincipal;
+  beforeEach(async () => {
+    bob = await newMember("Bob");
+    admin = await newMember("Root", "admin");
+  });
+
+  const DAY = 24 * 60 * 60 * 1000;
+  const past = new Date("2025-01-01T00:00:00.000Z");
+  const slug = "environment-variables";
+
+  /** An entry last written and verified long before the clock of the services. */
+  async function createOld(values: Partial<EntryInput> = {}) {
+    await create(values);
+    await db.update(entries).set({ verifiedAt: past, createdAt: past, updatedAt: past });
+  }
+  const snapshot = async () => ({ entries: await stored(), history: await history() });
+
+  const actions = [
+    ["verifyEntry", (principal: Principal) => knowledge.verifyEntry(principal, slug)],
+    ["deleteEntry", (principal: Principal) => knowledge.deleteEntry(principal, slug)],
+  ] as const;
+
+  test.each(["draft", "active", "deprecated"])(
+    "verifying a %s entry moves verifiedAt only and writes one line",
+    async (status) => {
+      await createOld({ status, private: false });
+      const [before] = await stored();
+
+      await knowledge.verifyEntry(bob, slug);
+
+      expect(await stored()).toEqual([{ ...before, verifiedAt: now }]);
+      expect((await history()).slice(1)).toMatchObject([
+        {
+          entryId: before?.id,
+          userId: bob.member.userId,
+          action: "update",
+          fields: ["verifiedAt"],
+          createdAt: now,
+        },
+      ]);
+    },
+  );
+
+  test("verifies an entry edited since the caller read it, keeping that edit", async () => {
+    await createOld({ private: false });
+    const read = await knowledge.getEntry(ada, slug);
+    await knowledge.updateEntry(bob, slug, {
+      ...required,
+      title: "Edited meanwhile",
+      private: false,
+      status: "active",
+      expectedUpdatedAt: read.updatedAt,
+    });
+    const [edited] = await stored();
+
+    await knowledge.verifyEntry(ada, slug);
+
+    expect(await stored()).toEqual([{ ...edited, verifiedAt: now }]);
+  });
+
+  test.each([
+    ["180 days", 180 * DAY, null],
+    ["just under 181 days", 181 * DAY - 1, null],
+    ["181 days", 181 * DAY, 181],
+  ])("%s after the verification, reports %s days unverified", async (_, age, days) => {
+    for (const status of ["draft", "active", "deprecated"]) {
+      await create({ slug: status, status });
+    }
+    await db.update(entries).set({ verifiedAt: new Date(now.getTime() - age) });
+    for (const status of ["draft", "active", "deprecated"]) {
+      expect((await knowledge.getEntry(ada, status)).notVerifiedDays).toBe(days);
+    }
+  });
+
+  test("deletes the entry, keeps its history, and does not find it a second time", async () => {
+    await create();
+    const [entry] = await stored();
+
+    await knowledge.deleteEntry(ada, slug);
+
+    expect(await stored()).toEqual([]);
+    expect(await history()).toMatchObject([
+      { entryId: entry?.id, action: "create" },
+      {
+        entryId: entry?.id,
+        userId: ada.member.userId,
+        action: "delete",
+        fields: [],
+        createdAt: now,
+      },
+    ]);
+    const before = await snapshot();
+    for (const [, act] of actions) {
+      await expect(act(ada)).rejects.toThrow(new NotFoundError("Entry not found"));
+    }
+    expect(await snapshot()).toEqual(before);
+  });
+
+  test("starts a new history for a slug used again", async () => {
+    await create();
+    const [first] = await stored();
+    await knowledge.deleteEntry(ada, slug);
+    await create();
+    const [second] = await stored();
+
+    expect(second?.id).not.toBe(first?.id);
+    const lines = await history();
+    expect(lines.filter((line) => line.entryId === second?.id)).toMatchObject([
+      { action: "create" },
+    ]);
+  });
+
+  describe.each(actions)("%s rights", (_, act) => {
+    test.each(["anonymous", "deactivated", "read_only"])(
+      "is refused to %s callers and writes nothing",
+      async (kind) => {
+        await createOld({ private: false });
+        const principal =
+          kind === "anonymous" ? anonymous : kind === "read_only" ? readOnly(ada) : ada;
+        if (kind === "deactivated") await deactivate(ada.member.userId);
+        const before = await snapshot();
+
+        await expect(act(principal)).rejects.toThrow(
+          kind === "read_only" ? ForbiddenError : AuthenticationError,
+        );
+        expect(await snapshot()).toEqual(before);
+      },
+    );
+
+    test.each(["another member", "admin", "impersonating admin"])(
+      "does not find a private entry for %s",
+      async (kind) => {
+        await createOld();
+        const principal =
+          kind === "admin"
+            ? admin
+            : kind === "another member"
+              ? bob
+              : { ...bob, impersonatorId: admin.member.userId };
+        const before = await snapshot();
+
+        await expect(act(principal)).rejects.toThrow(new NotFoundError("Entry not found"));
+        expect(await snapshot()).toEqual(before);
+      },
+    );
+
+    test.each(["author", "impersonated author", "another member", "admin"])(
+      "is open to %s",
+      async (kind) => {
+        const mine = kind === "author" || kind === "impersonated author";
+        await createOld({ private: mine });
+        const principal = {
+          author: ada,
+          "impersonated author": { ...ada, impersonatorId: admin.member.userId },
+          "another member": bob,
+          admin,
+        }[kind] as MemberPrincipal;
+
+        await act(principal);
+
+        expect((await history()).at(-1)).toMatchObject({ userId: principal.member.userId });
+        expect(await history()).toHaveLength(2);
+      },
+    );
   });
 });

@@ -5,6 +5,7 @@ import { Markdown } from "../../../../components/Markdown";
 import { getPrincipal } from "../../../../lib/principal";
 import { messages } from "../../../../messages/en";
 import { DateValue } from "../../accounts/DateValue";
+import { EntryActions } from "./EntryActions";
 import { EntryToast } from "./EntryToast";
 
 const SECTIONS = [
@@ -20,15 +21,12 @@ const MARKDOWN = new Set<string>(["rule", "rationale", "alternatives", "body"]);
 
 const badgeClass = "rounded-pill border border-border-strong px-2 text-sm";
 
-const actionClass =
-  "inline-flex h-11 items-center justify-center rounded-field border border-border-strong px-4 font-semibold outline-offset-2 hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent";
-
 export default async function EntryPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ created?: string; saved?: string }>;
+  searchParams: Promise<{ created?: string; saved?: string; verified?: string }>;
 }) {
   const { slug } = await params;
   let entry: Entry;
@@ -38,10 +36,11 @@ export default async function EntryPage({
     if (!(error instanceof NotFoundError)) throw error;
     notFound();
   }
-  const { created, saved } = await searchParams;
+  const { created, saved, verified } = await searchParams;
   let done: string | undefined;
   if (created) done = messages.entryCreated;
   if (saved) done = messages.entrySaved;
+  if (verified) done = messages.entryVerified;
 
   return (
     <article className="flex max-w-reading flex-col gap-6 break-words">
@@ -59,11 +58,22 @@ export default async function EntryPage({
             <DateValue date={entry.verifiedAt} />
           </dd>
         </dl>
-        <div className="flex flex-wrap gap-2">
-          <a href={`/entries/${entry.slug}/edit`} className={actionClass}>
-            {messages.editEntryLink}
-          </a>
-        </div>
+        {entry.notVerifiedDays === null ? null : (
+          <p className="flex items-center gap-2 rounded-field border border-border-strong px-3 py-2 font-semibold">
+            <svg
+              aria-hidden="true"
+              className="size-5 shrink-0"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M10 3l8 14H2zM10 8v4M10 15v.01" strokeLinejoin="round" />
+            </svg>
+            {messages.notVerified(entry.notVerifiedDays)}
+          </p>
+        )}
+        <EntryActions slug={entry.slug} title={entry.title} />
       </div>
       {SECTIONS.map((section) =>
         entry[section] === null ? null : (
@@ -77,7 +87,8 @@ export default async function EntryPage({
           </section>
         ),
       )}
-      {done ? <EntryToast message={done} /> : null}
+      {/* Keyed on the verification: verifying again on this page shows its own toast. */}
+      {done ? <EntryToast key={entry.verifiedAt.getTime()} message={done} /> : null}
     </article>
   );
 }

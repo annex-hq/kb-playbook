@@ -17,5 +17,9 @@ export const listEntries: ReturnType<typeof createKnowledge>["listEntries"] = (.
   knowledge().listEntries(...args);
 export const getEntryForEdit: ReturnType<typeof createKnowledge>["getEntryForEdit"] = (...args) =>
   knowledge().getEntryForEdit(...args);
+export const verifyEntry: ReturnType<typeof createKnowledge>["verifyEntry"] = (...args) =>
+  knowledge().verifyEntry(...args);
+export const deleteEntry: ReturnType<typeof createKnowledge>["deleteEntry"] = (...args) =>
+  knowledge().deleteEntry(...args);
 export const updateEntry: ReturnType<typeof createKnowledge>["updateEntry"] = (...args) =>
   knowledge().updateEntry(...args);

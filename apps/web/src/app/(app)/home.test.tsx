@@ -27,7 +27,8 @@ beforeEach(() => {
   getPrincipal.mockResolvedValue(principal);
 });
 
-const renderScreen = async () => render(await AppLayout({ children: await Home() }));
+const renderScreen = async () =>
+  render(await AppLayout({ children: await Home({ searchParams: Promise.resolve({}) }) }));
 
 async function violations(container: Element) {
   const result = await axe.run(container, {
@@ -48,6 +49,14 @@ describe("home", () => {
       "/new-entry",
     );
     expect(await violations(container)).toEqual([]);
+  });
+
+  it("says that an entry was deleted, and takes the flag off the address", async () => {
+    listEntries.mockResolvedValue([]);
+    window.history.replaceState(null, "", "/?deleted=1");
+    render(await Home({ searchParams: Promise.resolve({ deleted: "1" }) }));
+    expect(await screen.findByText("Entry deleted")).toBeInTheDocument();
+    expect(window.location.search).toBe("");
   });
 
   it("links the visible entries in the order of the service, without axe violation", async () => {

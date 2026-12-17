@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { type MemberPrincipal, NotFoundError } from "@annex-hq/auth";
 import type { Entry } from "@annex-hq/knowledge";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AppLayout from "../../layout";
@@ -9,14 +10,19 @@ import EntryNotFound from "./not-found";
 import EntryPage from "./page";
 
 // The services run on the server; the screen is tested on what they can return.
-const { getEntry, getPrincipal, notFound } = vi.hoisted(() => ({
-  getEntry: vi.fn(),
-  getPrincipal: vi.fn(),
-  notFound: vi.fn(() => {
-    throw new Error("NEXT_NOT_FOUND");
+const { getEntry, getPrincipal, notFound, verifyEntryAction, deleteEntryAction } = vi.hoisted(
+  () => ({
+    verifyEntryAction: vi.fn(),
+    deleteEntryAction: vi.fn(),
+    getEntry: vi.fn(),
+    getPrincipal: vi.fn(),
+    notFound: vi.fn(() => {
+      throw new Error("NEXT_NOT_FOUND");
+    }),
   }),
-}));
+);
 vi.mock("@annex-hq/knowledge", () => ({ getEntry }));
+vi.mock("../actions", () => ({ verifyEntryAction, deleteEntryAction }));
 vi.mock("../../../(auth)/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("../../../../lib/principal", () => ({ getPrincipal }));
 vi.mock("next/navigation", () => ({
@@ -50,6 +56,7 @@ const entry: Entry = {
   verifiedAt: new Date("2026-01-01T09:30:00Z"),
   createdAt: new Date("2026-01-01T09:30:00Z"),
   updatedAt: new Date("2026-01-01T09:30:00Z"),
+  notVerifiedDays: null,
 };
 
 beforeEach(() => {
@@ -177,5 +184,118 @@ describe("entry page", () => {
     const { container } = render(await AppLayout({ children: <EntryNotFound /> }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Entry not found");
     expect(await violations(container)).toEqual([]);
+  });
+});
+
+describe("entry actions", () => {
+  const toggle = () => screen.getByRole("button", { name: "More actions" });
+  const button = (name: string) => screen.getByRole("button", { name });
+
+  it.each(["draft", "active", "deprecated"])(
+    "says on a %s entry since when it is not verified",
+    async (status) => {
+      getEntry.mockResolvedValue({ ...entry, status, notVerifiedDays: 181 });
+      const { container } = await renderScreen();
+      const notice = screen.getByText("Not verified for 181 days");
+      expect(notice.querySelector("svg")).toBeInTheDocument();
+      expect(await violations(container)).toEqual([]);
+    },
+  );
+
+  it("shows no notice on a verified entry", async () => {
+    await renderScreen();
+    expect(screen.queryByText(/Not verified/)).not.toBeInTheDocument();
+  });
+
+  it("opens the menu from the keyboard, closes it with Escape and gives focus back", async () => {
+    const user = userEvent.setup();
+    const { container } = await renderScreen();
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
+    const menu = document.getElementById(toggle().getAttribute("aria-controls") as string);
+    expect(menu).toHaveClass("hidden", "tablet:flex");
+    expect(toggle()).toHaveClass("tablet:hidden");
+
+    toggle().focus();
+    await user.keyboard("{Enter}");
+    expect(toggle()).toHaveAttribute("aria-expanded", "true");
+    expect(menu).not.toHaveClass("hidden");
+    expect(await violations(container)).toEqual([]);
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Edit" })).toHaveFocus();
+    await user.tab();
+    expect(button("Mark as verified")).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
+    expect(toggle()).toHaveFocus();
+  });
+
+  it("closes the menu when the member points elsewhere", async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+    await user.click(toggle());
+    await user.click(screen.getByRole("heading", { level: 1 }));
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("marks as verified without asking, closing the menu", async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+    await user.click(toggle());
+    await user.click(button("Mark as verified"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(verifyEntryAction).toHaveBeenCalledWith("env");
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
+    expect(toggle()).toHaveFocus();
+  });
+
+  it("repeats the title before deleting; cancel deletes nothing and gives focus back", async () => {
+    const user = userEvent.setup();
+    const { baseElement } = await renderScreen();
+    await user.click(toggle());
+    await user.click(button("Delete"));
+    const dialog = screen.getByRole("dialog", { name: "Delete this entry?" });
+    expect(dialog).toHaveTextContent('"Environment variables" will be permanently deleted.');
+    // The dialog is outside the landmarks of the page, as a dialog may be.
+    expect(await violations(baseElement.querySelector('[role="dialog"]') as Element)).toEqual([]);
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(deleteEntryAction).not.toHaveBeenCalled();
+    expect(button("Delete")).toHaveFocus();
+    expect(toggle()).toHaveAttribute("aria-expanded", "true");
+
+    await user.keyboard("{Enter}{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(button("Delete")).toHaveFocus();
+    expect(toggle()).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("deletes once confirmed", async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+    await user.click(button("Delete"));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    expect(deleteEntryAction).toHaveBeenCalledWith("env");
+  });
+
+  it("says that the entry was verified, again on a second verification", async () => {
+    const verified = () =>
+      EntryPage({
+        params: Promise.resolve({ slug: "env" }),
+        searchParams: Promise.resolve({ verified: "1" }),
+      });
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(await verified());
+      expect(screen.getByText("Entry marked as verified")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(4000));
+      expect(screen.queryByText("Entry marked as verified")).not.toBeInTheDocument();
+
+      getEntry.mockResolvedValue({ ...entry, verifiedAt: new Date("2026-02-01T00:00:00Z") });
+      rerender(await verified());
+      expect(screen.getByText("Entry marked as verified")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

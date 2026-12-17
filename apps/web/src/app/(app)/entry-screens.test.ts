@@ -11,6 +11,7 @@ it.each([
   "entries/[slug]/page.tsx",
   "entries/[slug]/not-found.tsx",
   "entries/[slug]/EntryToast.tsx",
+  "entries/[slug]/EntryActions.tsx",
   "entries/[slug]/edit/page.tsx",
 ])("%s uses role tokens only", (name) => {
   expect(findColourViolations(readFileSync(join(import.meta.dirname, name), "utf8"))).toEqual([]);
