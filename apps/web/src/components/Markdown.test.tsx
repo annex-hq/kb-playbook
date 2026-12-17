@@ -91,4 +91,28 @@ describe("Markdown", () => {
       expect(ids).toContain(reference.getAttribute("aria-describedby"));
     }
   });
+
+  it.each([
+    ["blockquotes", `${">".repeat(3000)}a`],
+    ["bullets", `${"- ".repeat(2000)}a`],
+    ["ordered lists", `${"1. ".repeat(2000)}a`],
+    ["lists in blockquotes", `${"> - ".repeat(1000)}a`],
+    ["strong emphasis", `${"**".repeat(3000)}a${"**".repeat(3000)}`],
+    ["emphasis", `${"*a _b ".repeat(1666)}x${" c_ d*".repeat(1666)}`],
+  ])(
+    "shows deeply nested %s as plain text",
+    (_, text) => {
+      const container = view(text);
+      expect(container.textContent).toBe(text);
+      expect(container.querySelectorAll(".markdown *")).toHaveLength(1);
+    },
+    // The longest of these texts takes seconds to parse.
+    30_000,
+  );
+
+  it("still renders ordinary nesting", () => {
+    const container = view(`${"> ".repeat(10)}- **a _b_ c**`);
+    expect(container.querySelectorAll("blockquote")).toHaveLength(10);
+    expect(container.querySelector("li strong em")).toHaveTextContent("b");
+  });
 });

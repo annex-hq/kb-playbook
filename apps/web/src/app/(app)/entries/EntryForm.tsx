@@ -1,6 +1,7 @@
 "use client";
 
 import { ENTRY_LIMITS, ENTRY_STATUSES, slugify } from "@annex-hq/knowledge/rules";
+import { unstable_rethrow } from "next/navigation";
 import {
   type FormEvent,
   startTransition,
@@ -42,8 +43,19 @@ function Padlock() {
 
 /** The form of an entry: creates one, or edits `entry`. */
 export function EntryForm({ entry }: { entry?: EditedEntry }) {
+  const save = entry ? updateEntryAction.bind(null, entry.slug) : createEntryAction;
   const [state, action, pending] = useActionState(
-    entry ? updateEntryAction.bind(null, entry.slug) : createEntryAction,
+    // A save that throws (network down, server error) must not reach an error boundary, which would
+    // unmount the form and lose what was typed.
+    async (previous: EntryFormState, data: FormData): Promise<EntryFormState> => {
+      try {
+        return await save(previous, data);
+      } catch (error) {
+        // A redirect travels as an error.
+        unstable_rethrow(error);
+        return { ...previous, errors: {}, refusal: "failed" };
+      }
+    },
     entry ? { errors: {}, values: entry.values } : newEntryForm,
   );
   const form = useFocusFirstError(state);
@@ -190,6 +202,7 @@ function RefusalBanner({
       />
     );
   }
+  if (refusal === "failed") return <Banner variant="server" title={messages.saveFailed} />;
   const title = refusal === "not_found" ? messages.entryNotFound : messages.onlyAuthorPrivate;
   return <Banner variant="form" title={title} />;
 }

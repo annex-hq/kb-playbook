@@ -35,6 +35,55 @@ function rewrite({ prefix }: { prefix: string }) {
   return (tree: Node) => walk(tree, false);
 }
 
+/** Far deeper than a written text; rendering a few thousand levels overflows the call stack. */
+const MAX_NESTING = 100;
+
+// Quotes, list items and footnotes opened on one line, checked before parsing: the time the parser
+// takes grows with the square of their number.
+const TOO_MANY_BLOCKS = new RegExp(
+  `^(?:[ \\t]*(?:>|[-+*][ \\t]|\\d{1,9}[.)][ \\t]|\\[\\^[^\\]\\s]*\\]:)){${MAX_NESTING + 1}}`,
+  "m",
+);
+
+const PLAIN_TEXT = "whitespace-pre-wrap break-words";
+
+/** The part of a Markdown syntax tree that the nesting limit reads and writes. */
+interface Tree {
+  type: string;
+  children?: Tree[];
+  data?: Record<string, unknown>;
+}
+
+/** Empties and marks a tree nested too deep. Walks without recursion. */
+function cut(tree: Tree) {
+  const left: [Tree, number][] = [[tree, 0]];
+  for (let next = left.pop(); next; next = left.pop()) {
+    const [node, depth] = next;
+    if (depth > MAX_NESTING) {
+      tree.children = [];
+      tree.data = { tooDeep: true };
+      return;
+    }
+    for (const child of node.children ?? []) left.push([child, depth + 1]);
+  }
+}
+
+/**
+ * Shows a text nested too deep as it is written. The tree is cut as the parser returns it, before
+ * the recursive passes that follow, GFM's first: this plugin comes before `remarkGfm`.
+ */
+function limitNesting(this: { data(): object }) {
+  const data = this.data() as { fromMarkdownExtensions?: unknown[] };
+  data.fromMarkdownExtensions = [...(data.fromMarkdownExtensions ?? []), { transforms: [cut] }];
+  return (tree: Tree, file: { value: unknown }) => {
+    if (!tree.data?.tooDeep) return;
+    const text = { type: "text", value: String(file.value) };
+    tree.children = [
+      { type: "paragraph", data: { hProperties: { className: PLAIN_TEXT }, hChildren: [text] } },
+    ];
+  };
+}
+
 // The screen already has its `h1` and one `h2` per field: the headings of a text come below.
 const components: Components = {
   h1: ({ node, ...props }) => <h3 {...props} />,
@@ -70,16 +119,23 @@ const components: Components = {
 
 /**
  * The text of a member written in GitHub Flavored Markdown. Raw HTML is dropped, `javascript:` and
- * `data:` addresses are emptied and no image is loaded.
+ * `data:` addresses are emptied and no image is loaded. A text nested too deep is shown as written.
  */
 export function Markdown({ children }: { children: string }) {
   // Several texts share a page: the anchors of their footnotes must not collide.
   const prefix = `${useId()}-`;
+  if (TOO_MANY_BLOCKS.test(children)) {
+    return (
+      <div className="markdown">
+        <p className={PLAIN_TEXT}>{children}</p>
+      </div>
+    );
+  }
   return (
     <div className="markdown">
       <ReactMarkdown
         skipHtml
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[limitNesting, remarkGfm]}
         rehypePlugins={[[rewrite, { prefix }]]}
         remarkRehypeOptions={{
           clobberPrefix: prefix,

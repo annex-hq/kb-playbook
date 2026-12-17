@@ -160,6 +160,7 @@ export const messages = {
   stay: "Stay",
   leave: "Leave",
   formErrors: "Check the fields in error",
+  saveFailed: "The save failed. Your text is still here: try to save it again.",
   entryRequired: {
     title: "Enter a title",
     slug: "Enter a slug",

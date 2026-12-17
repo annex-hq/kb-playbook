@@ -3,20 +3,27 @@ import type { MemberPrincipal } from "@annex-hq/auth";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
+import { Component, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import AppLayout from "../layout";
 import NewEntryPage from "../new-entry/page";
+import { EntryForm } from "./EntryForm";
 import { newEntryForm } from "./form-state";
 
 // The action runs on the server; the form is tested on the states it can return.
-const { createEntryAction, getPrincipal } = vi.hoisted(() => ({
+const { createEntryAction, updateEntryAction, getPrincipal } = vi.hoisted(() => ({
   createEntryAction: vi.fn(),
+  updateEntryAction: vi.fn(),
   getPrincipal: vi.fn(),
 }));
-vi.mock("./actions", () => ({ createEntryAction }));
+vi.mock("./actions", () => ({ createEntryAction, updateEntryAction }));
 vi.mock("../../(auth)/actions", () => ({ signOutAction: vi.fn() }));
 vi.mock("../../../lib/principal", () => ({ getPrincipal }));
-vi.mock("next/navigation", () => ({ redirect: vi.fn(), usePathname: () => "/new-entry" }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  redirect: vi.fn(),
+  usePathname: () => "/new-entry",
+}));
 
 const principal: MemberPrincipal = {
   kind: "member",
@@ -330,5 +337,89 @@ describe("unsaved input", () => {
 
     await act(async () => answer({ errors: { slug: "Taken" }, values: newEntryForm.values }));
     expect(prompts()).toBe(true);
+  });
+});
+
+/** Catches what a screen throws, as the boundaries of Next do. */
+class Boundary extends Component<{ children: ReactNode }, { error?: unknown }> {
+  state: { error?: unknown } = {};
+  static getDerivedStateFromError(error: unknown) {
+    return { error };
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return <p>caught {(this.state.error as Error).message}</p>;
+  }
+}
+
+describe("save that fails", () => {
+  const failed = "The save failed. Your text is still here: try to save it again.";
+
+  it("keeps the form, its values and its warning, says so, and can be retried", async () => {
+    // What the client gets when the network is down or the action throws on the server.
+    createEntryAction.mockRejectedValue(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    const { container } = await renderScreen();
+    await user.type(field("Title"), "Env");
+    await user.type(field("Rule"), "Long text");
+    await user.selectOptions(field("Status"), "active");
+
+    await submit();
+
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent(failed);
+    expect(banner.parentElement).toHaveFocus();
+    expect(field("Title")).toHaveValue("Env");
+    expect(field("Slug")).toHaveValue("env");
+    expect(field("Rule")).toHaveValue("Long text");
+    expect(field("Status")).toHaveValue("active");
+    expect(prompts()).toBe(true);
+    expect(await violations(container)).toEqual([]);
+
+    await submit();
+    expect(createEntryAction).toHaveBeenCalledTimes(2);
+    expect(createEntryAction.mock.calls[1]?.[1].get("rule")).toBe("Long text");
+    expect(field("Rule")).toHaveValue("Long text");
+  });
+
+  it("keeps the text of an edited entry", async () => {
+    updateEntryAction.mockRejectedValue(new Error("database down"));
+    const user = userEvent.setup();
+    render(
+      <EntryForm
+        entry={{
+          slug: "env",
+          values: { ...newEntryForm.values, title: "Env" },
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          canMakePrivate: true,
+        }}
+      />,
+    );
+    await user.type(field("Body"), "Added");
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(failed);
+    expect(field("Body")).toHaveValue("Added");
+    expect(prompts()).toBe(true);
+  });
+
+  it("lets the redirect of a successful save through", async () => {
+    createEntryAction.mockImplementation(async () =>
+      // The real one: the mock above only replaces what the screens call.
+      (await vi.importActual<typeof import("next/navigation")>("next/navigation")).redirect("/x"),
+    );
+    // React reports what a boundary catches.
+    const silenced = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => silenced.mockRestore());
+    render(
+      <Boundary>
+        <EntryForm />
+      </Boundary>,
+    );
+
+    await submit();
+
+    expect(await screen.findByText("caught NEXT_REDIRECT")).toBeInTheDocument();
   });
 });

@@ -21,8 +21,8 @@ export type EntryFormValues = {
 export type EntryFormState = {
   errors: Partial<Record<keyof EntryFormValues, string>>;
   values: EntryFormValues;
-  /** Why the save was refused as a whole, when no field is in error. */
-  refusal?: "not_found" | "changed" | "private_forbidden";
+  /** Why nothing was saved, when no field is in error; `failed`: the save threw. */
+  refusal?: "not_found" | "changed" | "private_forbidden" | "failed";
 };
 
 /** The entry that the form edits. */
