@@ -5,7 +5,7 @@ import { Markdown } from "../../../../components/Markdown";
 import { getPrincipal } from "../../../../lib/principal";
 import { messages } from "../../../../messages/en";
 import { DateValue } from "../../accounts/DateValue";
-import { CreatedToast } from "./CreatedToast";
+import { EntryToast } from "./EntryToast";
 
 const SECTIONS = [
   "rule",
@@ -20,12 +20,15 @@ const MARKDOWN = new Set<string>(["rule", "rationale", "alternatives", "body"]);
 
 const badgeClass = "rounded-pill border border-border-strong px-2 text-sm";
 
+const actionClass =
+  "inline-flex h-11 items-center justify-center rounded-field border border-border-strong px-4 font-semibold outline-offset-2 hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent";
+
 export default async function EntryPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ created?: string }>;
+  searchParams: Promise<{ created?: string; saved?: string }>;
 }) {
   const { slug } = await params;
   let entry: Entry;
@@ -35,7 +38,10 @@ export default async function EntryPage({
     if (!(error instanceof NotFoundError)) throw error;
     notFound();
   }
-  const { created } = await searchParams;
+  const { created, saved } = await searchParams;
+  let done: string | undefined;
+  if (created) done = messages.entryCreated;
+  if (saved) done = messages.entrySaved;
 
   return (
     <article className="flex max-w-reading flex-col gap-6 break-words">
@@ -53,6 +59,11 @@ export default async function EntryPage({
             <DateValue date={entry.verifiedAt} />
           </dd>
         </dl>
+        <div className="flex flex-wrap gap-2">
+          <a href={`/entries/${entry.slug}/edit`} className={actionClass}>
+            {messages.editEntryLink}
+          </a>
+        </div>
       </div>
       {SECTIONS.map((section) =>
         entry[section] === null ? null : (
@@ -66,7 +77,7 @@ export default async function EntryPage({
           </section>
         ),
       )}
-      {created ? <CreatedToast /> : null}
+      {done ? <EntryToast message={done} /> : null}
     </article>
   );
 }

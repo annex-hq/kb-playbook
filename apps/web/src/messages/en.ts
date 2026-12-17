@@ -104,6 +104,13 @@ export const messages = {
   entryNotFound: "Entry not found",
   entryCreated: "Entry created",
   createEntrySubmit: "Create entry",
+  editEntryLink: "Edit",
+  editEntryTitle: "Edit entry",
+  entrySaved: "Entry saved",
+  entryChanged: "This entry was changed by someone else. Reload it and retry.",
+  reload: "Reload",
+  slugLocked: "Cannot be changed",
+  onlyAuthorPrivate: "Only the original author can make this entry private",
   entryFieldLabels: {
     title: "Title",
     slug: "Slug",

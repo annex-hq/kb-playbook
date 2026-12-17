@@ -153,6 +153,23 @@ describe("entry page", () => {
     expect(window.location.search).toBe("");
   });
 
+  it("offers to edit the entry", async () => {
+    await renderScreen();
+    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/entries/env/edit");
+  });
+
+  it("says that the entry was saved, and takes the flag off the address", async () => {
+    window.history.replaceState(null, "", "/entries/env?saved=1");
+    render(
+      await EntryPage({
+        params: Promise.resolve({ slug: "env" }),
+        searchParams: Promise.resolve({ saved: "1" }),
+      }),
+    );
+    expect(await screen.findByText("Entry saved")).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+  });
+
   it("answers a missing or hidden entry with the Entry not found screen", async () => {
     getEntry.mockRejectedValue(new NotFoundError("Entry not found"));
     await expect(page()).rejects.toThrow("NEXT_NOT_FOUND");

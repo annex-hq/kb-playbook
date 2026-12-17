@@ -1,11 +1,11 @@
-import type { Principal } from "@annex-hq/auth";
+import { ForbiddenError, NotFoundError, type Principal } from "@annex-hq/auth";
 import { ConflictError, type createKnowledge, EntryValidationError } from "@annex-hq/knowledge";
 import { ENTRY_LIMITS, TAG_MAX_LENGTH, TAGS_MAX_COUNT } from "@annex-hq/knowledge/rules";
 import { messages } from "../../../messages/en";
 import { text } from "../../(auth)/auth-actions";
 import type { EntryFormState, EntryFormValues } from "./form-state";
 
-type Knowledge = Pick<ReturnType<typeof createKnowledge>, "createEntry">;
+type Knowledge = Pick<ReturnType<typeof createKnowledge>, "createEntry" | "updateEntry">;
 
 function readValues(data: FormData): EntryFormValues {
   return {
@@ -73,5 +73,32 @@ export function createEntryActions({
     }
   }
 
-  return { create };
+  async function update(
+    slug: string,
+    data: FormData,
+  ): Promise<EntryFormState | { redirect: string }> {
+    const values = readValues(data);
+    try {
+      await knowledge.updateEntry(await principal(), slug, {
+        ...values,
+        tags: values.tags.split(","),
+        expectedUpdatedAt: new Date(text(data, "expectedUpdatedAt")),
+      });
+      // Also when nothing changed: the entry page says that the entry is saved.
+      return { redirect: `/entries/${slug}?saved=1` };
+    } catch (error) {
+      if (error instanceof EntryValidationError) return { errors: errorMessages(error), values };
+      if (error instanceof NotFoundError) return { errors: {}, values, refusal: "not_found" };
+      if (error instanceof ConflictError && error.code === "entry_changed") {
+        return { errors: {}, values, refusal: "changed" };
+      }
+      // The session of a page is never read-only: the one refusal left is the Private switch.
+      if (error instanceof ForbiddenError) {
+        return { errors: {}, values, refusal: "private_forbidden" };
+      }
+      throw error;
+    }
+  }
+
+  return { create, update };
 }

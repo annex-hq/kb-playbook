@@ -6,7 +6,7 @@ import { type InputHTMLAttributes, type ReactNode, useId, useState } from "react
 /** What every form control takes around the control itself. */
 export interface ControlProps {
   label: string;
-  help?: string;
+  help?: ReactNode;
   error?: string;
   /** Character limit. The counter shows from 80% of it and turns `danger` beyond it. */
   limit?: number;

@@ -6,7 +6,7 @@ import { Dialog } from "./Dialog";
 
 export interface LeaveWarningProps {
   form: RefObject<HTMLFormElement | null>;
-  /** The form is being saved: leaving the document is then the result of the save. */
+  /** The form is being saved or reloaded on purpose: the browser's prompt stays silent. */
   saving?: boolean;
 }
 

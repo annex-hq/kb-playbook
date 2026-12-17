@@ -10,12 +10,18 @@ import { entries, entryHistory, users } from "@annex-hq/database";
 import { and, eq, or } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { ConflictError } from "./errors.ts";
-import { type EntryInput, parseEntry } from "./input.ts";
+import { type EntryInput, parseEntry, type UpdateEntryInput } from "./input.ts";
 import type { EntryStatus } from "./rules.ts";
 
 export type Entry = typeof entries.$inferSelect & {
   /** Current display name of the original author. */
   authorName: string;
+};
+
+/** An entry with what its form needs to know about the caller. */
+export type EditableEntry = Entry & {
+  /** Whether the caller may set `private` to true, or keep it so. */
+  canMakePrivate: boolean;
 };
 
 /** What the list of entries shows of one. */
@@ -45,6 +51,10 @@ function isSlugTaken(error: unknown): boolean {
 /** The entries `member` may see: every shared one and their own private ones, whatever their profile. */
 const visibleTo = (member: Member) =>
   or(eq(entries.private, false), eq(entries.authorId, member.userId));
+
+/** Only the original author can make a non-private entry private. */
+const canMakePrivate = (member: Member, entry: { private: boolean; authorId: string }) =>
+  entry.private || entry.authorId === member.userId;
 
 export function createKnowledge({ db, clock = () => new Date() }: Dependencies) {
   /** The member of the principal, whose stored account must be active. */
@@ -104,9 +114,7 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
     return { slug: values.slug };
   }
 
-  /** The visible entry of `slug`; a missing one and a hidden one give the same `NotFoundError`. */
-  async function getEntry(principal: Principal, slug: string): Promise<Entry> {
-    const member = await requireReader(principal);
+  async function readEntry(member: Member, slug: string): Promise<Entry> {
     const [row] = await db
       .select({ entry: entries, authorName: users.displayName })
       .from(entries)
@@ -114,6 +122,68 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
       .where(and(eq(entries.slug, slug), visibleTo(member)));
     if (!row) throw new NotFoundError("Entry not found");
     return { ...row.entry, authorName: row.authorName };
+  }
+
+  /** The visible entry of `slug`; a missing one and a hidden one give the same `NotFoundError`. */
+  async function getEntry(principal: Principal, slug: string): Promise<Entry> {
+    return readEntry(await requireReader(principal), slug);
+  }
+
+  /** `getEntry` for the edit form, with what the caller may change. */
+  async function getEntryForEdit(principal: Principal, slug: string): Promise<EditableEntry> {
+    const member = await requireReader(principal);
+    const entry = await readEntry(member, slug);
+    return { ...entry, canMakePrivate: canMakePrivate(member, entry) };
+  }
+
+  /**
+   * Replaces the fields of a visible entry and writes its `update` history line, naming the changed
+   * fields. Refused with `entry_changed` when the entry moved since `expectedUpdatedAt`. An input
+   * that changes nothing writes nothing.
+   */
+  async function updateEntry(
+    principal: Principal,
+    slug: string,
+    { expectedUpdatedAt, ...input }: UpdateEntryInput,
+  ): Promise<{ slug: string }> {
+    const member = await requireWriter(principal);
+    await db.transaction(async (tx) => {
+      // Locked until the commit: a concurrent update reads this one's result, then is stale.
+      const [entry] = await tx
+        .select()
+        .from(entries)
+        .where(and(eq(entries.slug, slug), visibleTo(member)))
+        .for("update");
+      if (!entry) throw new NotFoundError("Entry not found");
+      if (entry.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
+        throw new ConflictError(
+          "entry_changed",
+          "This entry was changed by someone else. Reload it and retry.",
+        );
+      }
+      const { slug: _, ...values } = parseEntry({ ...input, slug: entry.slug });
+      if (values.private && !canMakePrivate(member, entry)) {
+        throw new ForbiddenError("Only the original author can make this entry private");
+      }
+      const fields = (Object.keys(values) as (keyof typeof values)[]).filter(
+        (field) => JSON.stringify(values[field]) !== JSON.stringify(entry[field]),
+      );
+      if (fields.length === 0) return;
+      // Later than the previous one even within the same millisecond.
+      const updatedAt = new Date(Math.max(clock().getTime(), entry.updatedAt.getTime() + 1));
+      await tx
+        .update(entries)
+        .set({ ...values, updatedAt })
+        .where(eq(entries.id, entry.id));
+      await tx.insert(entryHistory).values({
+        entryId: entry.id,
+        userId: member.userId,
+        action: "update",
+        fields,
+        createdAt: updatedAt,
+      });
+    });
+    return { slug };
   }
 
   /** The entries the caller may see, by title, A to Z. */
@@ -135,5 +205,5 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
     );
   }
 
-  return { createEntry, getEntry, listEntries };
+  return { createEntry, getEntry, getEntryForEdit, listEntries, updateEntry };
 }

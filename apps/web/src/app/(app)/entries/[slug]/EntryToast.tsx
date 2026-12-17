@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Toast } from "../../../../components/Toast";
-import { messages } from "../../../../messages/en";
 
-/** Says that the entry was created, once: the flag leaves the address, so a reload is silent. */
-export function CreatedToast() {
+/** Says what was just done to the entry, once: the flag leaves the address, so a reload is silent. */
+export function EntryToast({ message }: { message: string }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -16,7 +15,7 @@ export function CreatedToast() {
 
   return (
     <Toast open={open} onClose={() => setOpen(false)}>
-      {messages.entryCreated}
+      {message}
     </Toast>
   );
 }

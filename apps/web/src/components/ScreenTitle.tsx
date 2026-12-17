@@ -12,6 +12,7 @@ const titles: Record<string, string> = {
 /** The title of the current screen: the layout that renders the bar does not know the path. */
 export function ScreenTitle({ fallback }: { fallback: string }) {
   const path = usePathname() ?? "";
+  if (path.startsWith("/entries/") && path.endsWith("/edit")) return messages.editEntryTitle;
   if (path.startsWith("/entries/")) return messages.entryTitle;
   return titles[path] ?? fallback;
 }

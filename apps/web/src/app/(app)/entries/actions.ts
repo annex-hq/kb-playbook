@@ -14,3 +14,17 @@ export async function createEntryAction(
   if ("redirect" in outcome) redirect(outcome.redirect);
   return outcome;
 }
+
+/** Nothing is revalidated, so a refusal leaves the edit page, and what was typed, as they are. */
+export async function updateEntryAction(
+  slug: string,
+  _state: EntryFormState,
+  data: FormData,
+): Promise<EntryFormState> {
+  const outcome = await createEntryActions({ knowledge, principal: getPrincipal }).update(
+    slug,
+    data,
+  );
+  if ("redirect" in outcome) redirect(outcome.redirect);
+  return outcome;
+}

@@ -1,7 +1,14 @@
 "use client";
 
 import { ENTRY_LIMITS, ENTRY_STATUSES, slugify } from "@annex-hq/knowledge/rules";
-import { type FormEvent, startTransition, useActionState, useState } from "react";
+import {
+  type FormEvent,
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Banner } from "../../../components/Banner";
 import { Button } from "../../../components/Button";
 import { Field } from "../../../components/Field";
@@ -12,20 +19,55 @@ import { Switch } from "../../../components/Switch";
 import { TextArea } from "../../../components/TextArea";
 import { messages } from "../../../messages/en";
 import { useFocusFirstError } from "../../(auth)/useFocusFirstError";
-import { createEntryAction } from "./actions";
-import { newEntryForm } from "./form-state";
+import { createEntryAction, updateEntryAction } from "./actions";
+import { type EditedEntry, type EntryFormState, newEntryForm } from "./form-state";
 
 const labels = messages.entryFieldLabels;
 
-/** The creation form of an entry. */
-export function EntryForm() {
-  const [state, action, pending] = useActionState(createEntryAction, newEntryForm);
+function Padlock() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-4 shrink-0"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+    >
+      <rect x="3" y="7" width="10" height="7" rx="1" />
+      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+    </svg>
+  );
+}
+
+/** The form of an entry: creates one, or edits `entry`. */
+export function EntryForm({ entry }: { entry?: EditedEntry }) {
+  const [state, action, pending] = useActionState(
+    entry ? updateEntryAction.bind(null, entry.slug) : createEntryAction,
+    entry ? { errors: {}, values: entry.values } : newEntryForm,
+  );
   const form = useFocusFirstError(state);
   const { errors, values } = state;
   // The slug follows the title until the member edits it.
   const [slug, setSlug] = useState(values.slug);
   const [slugEdited, setSlugEdited] = useState(false);
   const [isPrivate, setPrivate] = useState(values.private);
+  const privateLocked = entry !== undefined && !entry.canMakePrivate;
+  let privateDescription: string = isPrivate ? messages.privateOn : messages.privateOff;
+  if (privateLocked) privateDescription = messages.onlyAuthorPrivate;
+
+  // A refusal of the whole save has no field to focus: its banner, at the top, takes the focus.
+  const refusal = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new state is a new submit result, whose refusal must be shown again
+  useEffect(() => {
+    refusal.current?.focus();
+  }, [state]);
+
+  // Reloaded after the render that silences the unsaved warning.
+  const [reloading, setReloading] = useState(false);
+  useEffect(() => {
+    if (reloading) window.location.reload();
+  }, [reloading]);
 
   // React resets a form after its `action`, which would lose a choice of the select: submit by hand.
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -47,11 +89,17 @@ export function EntryForm() {
       {Object.keys(errors).length > 0 ? (
         <Banner variant="form" title={messages.formErrors} />
       ) : null}
+      {state.refusal ? (
+        <div ref={refusal} tabIndex={-1}>
+          <RefusalBanner refusal={state.refusal} onReload={() => setReloading(true)} />
+        </div>
+      ) : null}
+      {entry ? <input type="hidden" name="expectedUpdatedAt" value={entry.updatedAt} /> : null}
       <Field
         {...field("title")}
         required
         onChange={(event) => {
-          if (!slugEdited) setSlug(slugify(event.target.value));
+          if (!entry && !slugEdited) setSlug(slugify(event.target.value));
         }}
       />
       <Field
@@ -60,10 +108,19 @@ export function EntryForm() {
         limit={ENTRY_LIMITS.slug}
         value={slug}
         error={errors.slug}
-        required
+        required={!entry}
+        readOnly={entry !== undefined}
+        help={
+          entry ? (
+            <span className="flex items-center gap-1">
+              <Padlock />
+              {messages.slugLocked}
+            </span>
+          ) : undefined
+        }
         autoCapitalize="none"
         spellCheck={false}
-        className="font-mono"
+        className={entry ? "font-mono text-text-muted" : "font-mono"}
         onChange={(event) => {
           setSlug(event.target.value);
           setSlugEdited(true);
@@ -101,16 +158,38 @@ export function EntryForm() {
       <Switch
         name="private"
         label={labels.private}
-        description={isPrivate ? messages.privateOn : messages.privateOff}
+        description={privateDescription}
         checked={isPrivate}
+        disabled={privateLocked}
         onChange={(event) => setPrivate(event.target.checked)}
       />
       <div>
         <Button type="submit" loading={pending} fullWidth>
-          {messages.createEntrySubmit}
+          {entry ? messages.save : messages.createEntrySubmit}
         </Button>
       </div>
-      <LeaveWarning form={form} saving={pending} />
+      <LeaveWarning form={form} saving={pending || reloading} />
     </form>
   );
+}
+
+function RefusalBanner({
+  refusal,
+  onReload,
+}: {
+  refusal: NonNullable<EntryFormState["refusal"]>;
+  onReload: () => void;
+}) {
+  if (refusal === "changed") {
+    return (
+      <Banner
+        variant="server"
+        title={messages.entryChanged}
+        onRetry={onReload}
+        retryLabel={messages.reload}
+      />
+    );
+  }
+  const title = refusal === "not_found" ? messages.entryNotFound : messages.onlyAuthorPrivate;
+  return <Banner variant="form" title={title} />;
 }

@@ -9,13 +9,14 @@ import {
 import { entries, entryHistory } from "@annex-hq/database";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { ConflictError, EntryValidationError } from "./errors.ts";
-import type { EntryInput } from "./input.ts";
+import type { EntryInput, UpdateEntryInput } from "./input.ts";
 import { createTestKnowledge } from "./testing.ts";
 
 const now = new Date("2026-03-04T05:06:07.089Z");
-const { knowledge, db, newMember, rename, deactivate, reset, close } = await createTestKnowledge({
-  clock: () => now,
-});
+const { knowledge, db, newMember, rename, deactivate, deleteEntry, reset, close } =
+  await createTestKnowledge({
+    clock: () => now,
+  });
 afterAll(close);
 
 let ada: MemberPrincipal;
@@ -330,4 +331,170 @@ test("the list is sorted by title, A to Z, whatever the case and accents", async
     "Éclair",
     "zeta",
   ]);
+});
+
+describe("update", () => {
+  let bob: MemberPrincipal;
+  beforeEach(async () => {
+    bob = await newMember("Bob");
+    await create({ slug: "shared", private: false });
+  });
+
+  const read = (slug = "shared") => knowledge.getEntry(ada, slug);
+  /** The whole entry as last read, with `values` changed. */
+  async function edit(values: Partial<UpdateEntryInput> = {}): Promise<UpdateEntryInput> {
+    const entry = await read();
+    const { title, summary, tags, appliesWhen, notAppliesWhen, rule, rationale } = entry;
+    const { alternatives, body, status, updatedAt } = entry;
+    return {
+      title,
+      summary,
+      tags,
+      appliesWhen,
+      notAppliesWhen,
+      rule,
+      rationale,
+      alternatives,
+      body,
+      status,
+      private: entry.private,
+      expectedUpdatedAt: updatedAt,
+      ...values,
+    };
+  }
+  const update = async (values: Partial<UpdateEntryInput>, principal: Principal = bob) =>
+    knowledge.updateEntry(principal, "shared", await edit(values));
+  const updates = async () => (await history()).filter((line) => line.action === "update");
+  const snapshot = async () => ({ entries: await stored(), history: await history() });
+
+  test("by another member keeps the author and the slug, and records the changed fields", async () => {
+    const before = await read();
+    // A slug sent with the input is ignored.
+    await update({ title: "New title", tags: ["ci"], body: "Text", slug: "other" } as object);
+
+    const after = await read();
+    expect(after).toMatchObject({ slug: "shared", authorId: before.authorId, title: "New title" });
+    expect(after.verifiedAt).toEqual(before.verifiedAt);
+    // Strictly later, although the clock of the tests does not move.
+    expect(after.updatedAt.getTime()).toBe(before.updatedAt.getTime() + 1);
+    expect(await updates()).toMatchObject([
+      {
+        entryId: before.id,
+        userId: bob.member.userId,
+        fields: ["title", "tags", "body"],
+        createdAt: after.updatedAt,
+      },
+    ]);
+  });
+
+  test("lets any status change to any other", async () => {
+    for (const status of ["deprecated", "active", "draft", "deprecated", "draft", "active"]) {
+      await update({ status });
+      expect((await read()).status).toBe(status);
+    }
+  });
+
+  test("lets only the author make a shared entry private, even after another's edit", async () => {
+    await update({ title: "Edited by Bob" });
+    const before = await snapshot();
+    await expect(update({ private: true })).rejects.toThrow(
+      new ForbiddenError("Only the original author can make this entry private"),
+    );
+    expect(await snapshot()).toEqual(before);
+    expect((await knowledge.getEntryForEdit(bob, "shared")).canMakePrivate).toBe(false);
+    expect((await knowledge.getEntryForEdit(ada, "shared")).canMakePrivate).toBe(true);
+
+    await update({ private: true }, ada);
+    expect((await read()).private).toBe(true);
+    expect((await updates()).at(-1)?.fields).toEqual(["private"]);
+  });
+
+  test.each(["with", "without"])("refuses a stale input %s changes", async (kind) => {
+    const stale = await edit(kind === "with" ? { rule: "Mine" } : {});
+    await update({ title: "Theirs" }, ada);
+    const before = await snapshot();
+
+    await expect(knowledge.updateEntry(bob, "shared", stale)).rejects.toMatchObject({
+      code: "entry_changed",
+      message: "This entry was changed by someone else. Reload it and retry.",
+    });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  test("gives one winner to two simultaneous saves", async () => {
+    const [first, second] = [await edit({ title: "First" }), await edit({ title: "Second" })];
+    const results = await Promise.allSettled([
+      knowledge.updateEntry(ada, "shared", first),
+      knowledge.updateEntry(bob, "shared", second),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(results.find((result) => result.status === "rejected")?.reason).toBeInstanceOf(
+      ConflictError,
+    );
+    expect(await updates()).toHaveLength(1);
+  });
+
+  test("writes nothing when nothing changes, untrimmed and CRLF differences included", async () => {
+    await update({ rule: "a\nb", tags: ["ci"] });
+    const before = await snapshot();
+
+    await update({});
+    await update({
+      title: `  ${required.title} `,
+      rule: "a\r\nb\n",
+      tags: [" CI ", "ci", ""],
+      body: " \r\n ",
+    });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  test("applies the limits of creation and writes nothing", async () => {
+    const before = await snapshot();
+    await expect(
+      update({ title: " ", summary: "a".repeat(301), status: "gone", tags: ["not ok"] }),
+    ).rejects.toMatchObject({
+      problems: { title: "required", summary: "too_long", status: "invalid", tags: "invalid" },
+    });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  test.each(["deleted", "made private"])("does not find an entry %s meanwhile", async (kind) => {
+    const stale = await edit({ title: "Mine" });
+    if (kind === "deleted") await deleteEntry("shared");
+    else await update({ private: true }, ada);
+    const before = await snapshot();
+
+    await expect(knowledge.updateEntry(bob, "shared", stale)).rejects.toThrow(NotFoundError);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  test("of a private entry is for its author, also impersonated, and no admin", async () => {
+    await update({ private: true }, ada);
+    const admin = await newMember("Root", "admin");
+    const input = await edit({ title: "Changed" });
+    const before = await snapshot();
+
+    for (const principal of [bob, admin, { ...bob, impersonatorId: admin.member.userId }]) {
+      await expect(knowledge.updateEntry(principal, "shared", input)).rejects.toThrow(
+        NotFoundError,
+      );
+      await expect(knowledge.getEntryForEdit(principal, "shared")).rejects.toThrow(NotFoundError);
+    }
+    expect(await snapshot()).toEqual(before);
+
+    await knowledge.updateEntry({ ...ada, impersonatorId: admin.member.userId }, "shared", input);
+    expect((await read()).title).toBe("Changed");
+  });
+
+  test.each(["anonymous", "deactivated", "read_only"])("is refused to %s callers", async (kind) => {
+    const input = await edit({ title: "Changed" });
+    const principal = kind === "anonymous" ? anonymous : kind === "read_only" ? readOnly(ada) : bob;
+    if (kind === "deactivated") await deactivate(bob.member.userId);
+    const before = await snapshot();
+
+    await expect(knowledge.updateEntry(principal, "shared", input)).rejects.toThrow(
+      kind === "read_only" ? ForbiddenError : AuthenticationError,
+    );
+    expect(await snapshot()).toEqual(before);
+  });
 });

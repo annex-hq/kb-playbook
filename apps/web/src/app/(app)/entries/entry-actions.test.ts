@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { createEntryActions } from "./entry-actions";
 import { newEntryForm } from "./form-state";
 
-const { knowledge, newMember, reset, close } = await createTestKnowledge();
+const { knowledge, newMember, deleteEntry, reset, close } = await createTestKnowledge();
 afterAll(close);
 
 let ada: MemberPrincipal;
@@ -82,6 +82,68 @@ describe("create", () => {
     expect(await actions.create(form())).toEqual({
       errors: { slug: "This slug is already used" },
       values: typed,
+    });
+  });
+});
+
+describe("update", () => {
+  /** The form data of an edit of the stored entry. */
+  async function edit(values: Partial<typeof typed> = {}) {
+    const data = form(values);
+    data.set(
+      "expectedUpdatedAt",
+      (await knowledge.getEntry(ada, "env-vars")).updatedAt.toISOString(),
+    );
+    return data;
+  }
+  beforeEach(async () => {
+    await actions.create(form({ private: false }));
+  });
+
+  test("redirects to the entry with the flag, with or without a change", async () => {
+    const saved = { redirect: "/entries/env-vars?saved=1" };
+    expect(await actions.update("env-vars", await edit({ private: false }))).toEqual(saved);
+    expect(await actions.update("env-vars", await edit({ private: false, rule: "New" }))).toEqual(
+      saved,
+    );
+    expect(await knowledge.getEntry(ada, "env-vars")).toMatchObject({ rule: "New" });
+  });
+
+  test("keeps the typed values on invalid fields", async () => {
+    const values = { rule: "", private: false };
+    expect(await actions.update("env-vars", await edit(values))).toEqual({
+      errors: { rule: "Enter the rule" },
+      values: { ...typed, ...values },
+    });
+  });
+
+  test("keeps the typed values on a stale form", async () => {
+    const stale = await edit({ rule: "Mine", private: false });
+    await actions.update("env-vars", await edit({ rule: "Theirs", private: false }));
+    expect(await actions.update("env-vars", stale)).toEqual({
+      errors: {},
+      values: { ...typed, rule: "Mine", private: false },
+      refusal: "changed",
+    });
+  });
+
+  test("keeps the typed values when the entry is deleted", async () => {
+    const data = await edit({ rule: "Mine" });
+    await deleteEntry("env-vars");
+    expect(await actions.update("env-vars", data)).toEqual({
+      errors: {},
+      values: { ...typed, rule: "Mine" },
+      refusal: "not_found",
+    });
+  });
+
+  test("keeps the typed values when a non-author makes the entry private", async () => {
+    const bob = await newMember("Bob");
+    const asBob = createEntryActions({ knowledge, principal: async () => bob });
+    expect(await asBob.update("env-vars", await edit({ rule: "Mine" }))).toEqual({
+      errors: {},
+      values: { ...typed, rule: "Mine" },
+      refusal: "private_forbidden",
     });
   });
 });

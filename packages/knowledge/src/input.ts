@@ -31,6 +31,17 @@ export type EntryInput = {
 };
 
 /**
+ * What a channel submits to update an entry: the whole entry except its slug, which never changes.
+ * `private` and `status` have no default here, so that leaving one out cannot change it.
+ */
+export type UpdateEntryInput = Omit<EntryInput, "slug" | "private" | "status"> & {
+  private: boolean;
+  status: string;
+  /** `updatedAt` of the entry as last read. */
+  expectedUpdatedAt: Date;
+};
+
+/**
  * The values to store for `input`: required texts trimmed, blank optional texts as `null`, line
  * breaks as LF. Throws `EntryValidationError` naming every invalid field.
  */

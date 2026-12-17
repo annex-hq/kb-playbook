@@ -63,7 +63,7 @@ Each works in both themes from 320 px wide. Labels default to English; each take
 - **`Tabs`** — ARIA tabs (`label`, `tabs`, `selected`, `onSelect`): arrows, Home and End move between them, 44 px targets, every panel stays mounted. Used by the Accounts screen and `MarkdownField`.
 - **`Markdown`** — a member's Markdown, styled by the `.markdown` block of `globals.css`; a Server or Client Component (see [security.md](security.md)).
 - **`MarkdownField`** — `TextArea` with Write and Preview tabs, the label above them (`externalLabel`); `revealOn` brings the Write tab back on a new submit result that has an error.
-- **`LeaveWarning`** — given a `form` ref, warns before its unsaved input is lost (see [entries.md](entries.md)); `saving` silences the browser's prompt during the save.
+- **`LeaveWarning`** — given a `form` ref, warns before its unsaved input is lost (see [entries.md](entries.md)); `saving` silences the browser's prompt during a save or a deliberate reload.
 - **`Select`** — native select framed like `Field`; its options are its children.
 - **`Switch`** — on/off control (a checkbox with `role="switch"`) with a visible label and a `description` of the current state, linked through `aria-describedby`. The state is shown by the position of the thumb, not by colour alone; the label row is 44 px high.
 - **`Banner`** — `variant="form"`: `danger` summary of a form's errors, at the top of the form; `variant="server"`: persistent network or server error with a Retry button (`onRetry`, `retryLabel`). `role="alert"`, with an icon.

@@ -11,7 +11,7 @@ export function Switch({ label, description, ...rest }: SwitchProps) {
   const descriptionId = useId();
   return (
     <div className="flex flex-col gap-1">
-      <label className="relative flex min-h-11 cursor-pointer items-center gap-3 self-start">
+      <label className="relative flex min-h-11 cursor-pointer items-center gap-3 self-start has-disabled:cursor-not-allowed has-disabled:text-disabled">
         <input
           {...rest}
           type="checkbox"
