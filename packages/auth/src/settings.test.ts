@@ -5,6 +5,7 @@ import { AuthenticationError, ForbiddenError, ValidationError } from "./errors.t
 import { anonymous, type MemberPrincipal, type Profile } from "./principal.ts";
 import { createRateLimiter } from "./rate-limit.ts";
 import { createAuth } from "./service.ts";
+import { sessionPrincipal } from "./testing.ts";
 
 const { db, reset, close } = await createTestDb();
 afterAll(close);
@@ -26,12 +27,7 @@ async function newMember(displayName: string, profile: Profile = "member") {
     .values({ displayName, profile })
     .returning({ id: users.id });
   if (!user) throw new Error("no user");
-  const principal: MemberPrincipal = {
-    kind: "member",
-    member: { userId: user.id, displayName, profile },
-    credential: { kind: "session" },
-  };
-  return principal;
+  return sessionPrincipal(db, { userId: user.id, displayName, profile });
 }
 
 const events = async () => (await db.select().from(authEvents)).map((e) => [e.kind, e.userId]);

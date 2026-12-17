@@ -17,9 +17,10 @@ import {
   TakenError,
   ValidationError,
 } from "./errors.ts";
-import { anonymous, type MemberPrincipal, type Principal, type Profile } from "./principal.ts";
+import { anonymous, type Principal, type Profile } from "./principal.ts";
 import { createRateLimiter } from "./rate-limit.ts";
 import { createAuth } from "./service.ts";
+import { sessionPrincipal } from "./testing.ts";
 
 const { db, reset, close } = await createTestDb();
 afterAll(close);
@@ -45,12 +46,7 @@ async function newMember(displayName: string, profile: Profile = "member") {
     .values({ displayName, profile })
     .returning({ id: users.id });
   if (!user) throw new Error("no user");
-  const principal: MemberPrincipal = {
-    kind: "member",
-    member: { userId: user.id, displayName, profile },
-    credential: { kind: "session" },
-  };
-  return principal;
+  return sessionPrincipal(db, { userId: user.id, displayName, profile });
 }
 const newAdmin = (displayName = "Ada") => newMember(displayName, "admin");
 
@@ -330,7 +326,7 @@ describe("acceptInvitation", () => {
       reason: { fields: ["token"] },
     });
     expect(await db.select().from(users)).toHaveLength(2);
-    expect(await db.select().from(authSessions)).toHaveLength(1);
+    expect(await db.select().from(authSessions)).toHaveLength(2); // the admin and the new account
   });
 
   test.each([

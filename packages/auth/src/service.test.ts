@@ -58,7 +58,7 @@ describe("createFirstAdmin", () => {
     expect(await auth.resolvePrincipal({ cookie: session.token })).toEqual({
       kind: "member",
       member: { userId, displayName: "Ada", profile: "admin" },
-      credential: { kind: "session" },
+      credential: { kind: "session", sessionHash: sha256Hex(session.token) },
     });
   });
 

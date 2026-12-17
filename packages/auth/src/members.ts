@@ -1,4 +1,4 @@
-import { authEvents, users } from "@annex-hq/database";
+import { authCredentials, authEvents, users } from "@annex-hq/database";
 import { eq, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { ForbiddenError, NotFoundError } from "./errors.ts";
@@ -20,6 +20,23 @@ export type MemberSummary = {
  */
 export async function lockAccounts(db: Pick<PgDatabase<PgQueryResultHKT>, "execute">) {
   await db.execute(sql`select pg_advisory_xact_lock(hashtext('create-first-admin'))`);
+}
+
+/**
+ * Keeps the password of a member unchanged until the end of the transaction and returns its hash.
+ * `changePassword` rewrites this row before it revokes: what a transaction inserts under this lock
+ * is either refused by its own check or seen by the revocation.
+ */
+export async function lockPassword(
+  db: Pick<PgDatabase<PgQueryResultHKT>, "select">,
+  userId: string,
+): Promise<string | undefined> {
+  const [row] = await db
+    .select({ passwordHash: authCredentials.passwordHash })
+    .from(authCredentials)
+    .where(eq(authCredentials.userId, userId))
+    .for("share");
+  return row?.passwordHash;
 }
 
 type Dependencies = {

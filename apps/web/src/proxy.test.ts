@@ -13,7 +13,7 @@ const { proxy, config } = await import("./proxy");
 const member: Principal = {
   kind: "member",
   member: { userId: "u1", displayName: "Ada", profile: "member" },
-  credential: { kind: "session" },
+  credential: { kind: "session", sessionHash: "unused" },
 };
 const request = (path: string, cookie?: string) =>
   new NextRequest(`http://localhost:3000${path}`, {

@@ -3,7 +3,11 @@ import { AuthenticationError, ForbiddenError } from "./errors.ts";
 import { anonymous, type MemberPrincipal, requireMember } from "./principal.ts";
 
 const member = { userId: "u1", displayName: "Ada", profile: "member" } as const;
-const session: MemberPrincipal = { kind: "member", member, credential: { kind: "session" } };
+const session: MemberPrincipal = {
+  kind: "member",
+  member,
+  credential: { kind: "session", sessionHash: "hash" },
+};
 
 describe("requireMember", () => {
   it("returns the member of a member principal", () => {
