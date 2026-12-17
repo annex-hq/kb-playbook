@@ -1,5 +1,5 @@
 import { authEvents, settings } from "@annex-hq/database";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { ValidationError } from "./errors.ts";
 import type { Principal } from "./principal.ts";
@@ -46,10 +46,17 @@ export function createSettings({ db, clock }: Dependencies) {
     }
     await db.transaction(async (tx) => {
       if ((await readInvitationValidityDays(tx)) === days) return;
-      await tx
+      // Of two admins saving the same value at once, only the one that changes the row journals it.
+      const changed = await tx
         .insert(settings)
         .values({ key: INVITATION_VALIDITY_KEY, value: days })
-        .onConflictDoUpdate({ target: settings.key, set: { value: days } });
+        .onConflictDoUpdate({
+          target: settings.key,
+          set: { value: days },
+          setWhere: sql`${settings.value} is distinct from excluded.value`,
+        })
+        .returning({ key: settings.key });
+      if (changed.length === 0) return;
       await tx.insert(authEvents).values({
         kind: "invitation_validity_changed",
         userId: admin.userId,
