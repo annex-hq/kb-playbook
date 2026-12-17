@@ -1,4 +1,4 @@
-import { AuthenticationError } from "./errors.ts";
+import { AuthenticationError, ForbiddenError } from "./errors.ts";
 
 export type Profile = "member" | "admin";
 
@@ -33,4 +33,29 @@ export function requireMember(principal: Principal): Member {
     throw new AuthenticationError();
   }
   return principal.member;
+}
+
+/**
+ * Returns the member of an admin principal. Throws `AuthenticationError` for anonymous and
+ * `ForbiddenError` for any other profile and for a `read_only` token, whoever owns it.
+ */
+export function requireAdmin(principal: Principal): Member {
+  const member = requireMember(principal);
+  const readOnly =
+    principal.kind === "member" &&
+    principal.credential.kind === "token" &&
+    principal.credential.scope === "read_only";
+  if (member.profile !== "admin" || readOnly) {
+    throw new ForbiddenError();
+  }
+  return member;
+}
+
+/** The member of a principal that signed in with a session: an API token of any scope is refused. */
+export function requireSession(principal: Principal): Member {
+  const member = requireMember(principal);
+  if (principal.kind === "member" && principal.credential.kind === "token") {
+    throw new ForbiddenError("An API token cannot do this");
+  }
+  return member;
 }

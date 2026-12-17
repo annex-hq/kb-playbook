@@ -34,3 +34,11 @@ test("'unsafe-eval' is allowed in development only", async () => {
   const development = await configuredHeaders(PHASE_DEVELOPMENT_SERVER);
   expect(development.get("Content-Security-Policy")).toContain("'unsafe-eval'");
 });
+
+test("the development server does not log the requests that carry an invitation token", () => {
+  const { logging } = config(PHASE_DEVELOPMENT_SERVER);
+  const ignored = logging ? logging.incomingRequests : undefined;
+  const patterns = typeof ignored === "object" ? (ignored.ignore ?? []) : [];
+  expect(patterns.some((pattern) => pattern.test("/invitation/secret-token"))).toBe(true);
+  expect(patterns.some((pattern) => pattern.test("/sign-in"))).toBe(false);
+});

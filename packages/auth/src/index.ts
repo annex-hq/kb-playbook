@@ -1,10 +1,21 @@
 export {
+  acceptInvitation,
+  changeDisplayName,
+  changePassword,
   createFirstAdmin,
+  createInvitation,
   createSession,
   createToken,
+  deactivateMember,
+  getOwnLogin,
+  invitationIsValid,
+  listInvitations,
+  listMembers,
   listTokens,
+  reactivateMember,
   requirePrincipal,
   resolvePrincipal,
+  revokeInvitation,
   revokeSession,
   revokeToken,
   setupIsOpen,
@@ -16,8 +27,12 @@ export {
   InvalidCredentialsError,
   NotFoundError,
   RateLimitedError,
+  TakenError,
   ValidationError,
 } from "./errors.ts";
+export type { InvitationSummary } from "./invitations.ts";
+export { INVITATION_LIFETIME_SECONDS } from "./invitations.ts";
+export type { MemberSummary } from "./members.ts";
 export type {
   Credential,
   Member,
@@ -26,7 +41,7 @@ export type {
   Profile,
   TokenScope,
 } from "./principal.ts";
-export { anonymous, requireMember } from "./principal.ts";
+export { anonymous, requireAdmin, requireMember } from "./principal.ts";
 export type { RateLimit, RateLimitResult } from "./rate-limit.ts";
 export { createRateLimiter, limit } from "./rate-limit.ts";
 export type { Session, Surface } from "./service.ts";
@@ -34,6 +49,7 @@ export {
   ATTEMPT_LIMIT,
   BEARER_FAILURE_LIMIT,
   createAuth,
+  DISPLAY_NAME_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   SESSION_COOKIE_NAME,
   SESSION_LIFETIME_SECONDS,

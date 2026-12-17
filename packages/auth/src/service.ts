@@ -1,5 +1,12 @@
-import { authCredentials, authEvents, authSessions, users } from "@annex-hq/database";
-import { and, eq, gt, sql } from "drizzle-orm";
+import {
+  authCredentials,
+  authEvents,
+  authInvitations,
+  authSessions,
+  authTokens,
+  users,
+} from "@annex-hq/database";
+import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import {
   hashPassword,
@@ -15,10 +22,13 @@ import {
   InvalidCredentialsError,
   NotFoundError,
   RateLimitedError,
+  TakenError,
   ValidationError,
 } from "./errors.ts";
+import { createInvitations, invalidInvitation, pendingInvitationOf } from "./invitations.ts";
+import { createMembers, lockAccounts } from "./members.ts";
 import type { MemberPrincipal, Principal, Profile } from "./principal.ts";
-import { anonymous, requireMember } from "./principal.ts";
+import { anonymous, requireMember, requireSession } from "./principal.ts";
 import type { RateLimit, RateLimitResult } from "./rate-limit.ts";
 import { bearerToken, createTokens } from "./tokens.ts";
 
@@ -77,11 +87,15 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     if (!result.allowed) throw new RateLimitedError(result.retryAfterSeconds);
   }
 
-  async function openSession(userId: string): Promise<Session> {
+  /** `on` is the transaction the session belongs to, if any. */
+  async function openSession(
+    userId: string,
+    on: PgDatabase<PgQueryResultHKT> = db,
+  ): Promise<Session> {
     const token = newToken();
     const now = clock();
     const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_SECONDS * 1000);
-    await db
+    await on
       .insert(authSessions)
       .values({ tokenHash: sha256Hex(token), userId, expiresAt, createdAt: now });
     return { token, expiresAt };
@@ -117,7 +131,7 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     try {
       const userId = await db.transaction(async (tx) => {
         // Two concurrent calls must not both create "the first" account.
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtext('create-first-admin'))`);
+        await lockAccounts(tx);
         const [already] = await tx.select({ id: users.id }).from(users).limit(1);
         if (already) throw new NotFoundError();
         const [user] = await tx
@@ -264,6 +278,144 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
 
   const { createToken, listTokens, revokeToken } = tokens;
 
+  const invitations = createInvitations({ db, clock });
+  const members = createMembers({ db, clock });
+
+  /**
+   * Creates the account of an invitee, with the invitation's profile, and opens its session. Counts
+   * an attempt of `clientKey` before the link is checked.
+   */
+  async function acceptInvitation(
+    principal: Principal,
+    input: {
+      token: string;
+      login: string;
+      displayName: string;
+      password: string;
+      /** Identifies the client for the rate limit, e.g. its IP address. */
+      clientKey?: string | undefined;
+    },
+  ): Promise<Session> {
+    await attempt(`invitation:${(input.clientKey ?? "unknown").slice(0, 80)}`);
+    if (!(await invitations.invitationIsValid(principal, input))) throw invalidInvitation();
+
+    const login = validateLogin(input.login);
+    const displayName = validateDisplayName(input.displayName);
+    const passwordHash = await hashPassword(validatePassword(input.password));
+
+    try {
+      return await db.transaction(async (tx) => {
+        const now = clock();
+        // Of two concurrent calls, only one finds the invitation still pending.
+        const [invitation] = await tx
+          .update(authInvitations)
+          .set({ usedAt: now })
+          .where(pendingInvitationOf(input.token, now))
+          .returning({ id: authInvitations.id, profile: authInvitations.profile });
+        if (!invitation) throw invalidInvitation();
+        const [user] = await tx
+          .insert(users)
+          .values({ displayName, profile: invitation.profile, createdAt: now })
+          .returning({ id: users.id });
+        if (!user) throw new Error("users insert returned no row");
+        await tx.insert(authCredentials).values({ userId: user.id, login, passwordHash });
+        await tx
+          .update(authInvitations)
+          .set({ usedBy: user.id })
+          .where(eq(authInvitations.id, invitation.id));
+        await tx
+          .insert(authEvents)
+          .values({ kind: "invitation_accepted", userId: user.id, createdAt: now });
+        return openSession(user.id, tx);
+      });
+    } catch (error) {
+      throw mapUniqueViolation(error);
+    }
+  }
+
+  /** The caller's own login, for their Profile: no service gives anyone another member's. */
+  async function getOwnLogin(principal: Principal): Promise<string> {
+    const member = requireSession(principal);
+    const [row] = await db
+      .select({ login: authCredentials.login })
+      .from(authCredentials)
+      .where(eq(authCredentials.userId, member.userId));
+    if (!row) throw new NotFoundError();
+    return row.login;
+  }
+
+  /** Renames the caller. The name they already have writes nothing; no change is journaled. */
+  async function changeDisplayName(
+    principal: Principal,
+    input: { displayName: string },
+  ): Promise<void> {
+    const member = requireSession(principal);
+    const displayName = validateDisplayName(input.displayName);
+    try {
+      await db
+        .update(users)
+        .set({ displayName })
+        .where(and(eq(users.id, member.userId), ne(users.displayName, displayName)));
+    } catch (error) {
+      throw mapUniqueViolation(error);
+    }
+  }
+
+  /**
+   * Replaces the caller's password, revokes their other sessions and all their tokens, and keeps the
+   * session of `sessionToken`. Counts an attempt before the current password is checked.
+   */
+  async function changePassword(
+    principal: Principal,
+    input: { currentPassword: string; newPassword: string; sessionToken: string },
+  ): Promise<void> {
+    const member = requireSession(principal);
+    const newPassword = validatePassword(input.newPassword);
+    await attempt(`password-change:${member.userId}`);
+
+    const [row] = await db
+      .select({ passwordHash: authCredentials.passwordHash })
+      .from(authCredentials)
+      .where(eq(authCredentials.userId, member.userId));
+    const incorrect = () =>
+      new ValidationError("Current password is incorrect", ["currentPassword"]);
+    if (!row || !(await verifyPassword(row.passwordHash, input.currentPassword))) {
+      throw incorrect();
+    }
+    const passwordHash = await hashPassword(newPassword);
+
+    await db.transaction(async (tx) => {
+      const now = clock();
+      // Of two concurrent changes, only one still finds the password it verified.
+      const [replaced] = await tx
+        .update(authCredentials)
+        .set({ passwordHash })
+        .where(
+          and(
+            eq(authCredentials.userId, member.userId),
+            eq(authCredentials.passwordHash, row.passwordHash),
+          ),
+        )
+        .returning({ userId: authCredentials.userId });
+      if (!replaced) throw incorrect();
+      await tx
+        .delete(authSessions)
+        .where(
+          and(
+            eq(authSessions.userId, member.userId),
+            ne(authSessions.tokenHash, sha256Hex(input.sessionToken)),
+          ),
+        );
+      await tx
+        .update(authTokens)
+        .set({ revokedAt: now })
+        .where(and(eq(authTokens.userId, member.userId), isNull(authTokens.revokedAt)));
+      await tx
+        .insert(authEvents)
+        .values({ kind: "password_changed", userId: member.userId, createdAt: now });
+    });
+  }
+
   return {
     setupIsOpen,
     createFirstAdmin,
@@ -275,6 +427,12 @@ export function createAuth({ db, limit, setupSecret, clock = () => new Date() }:
     createToken,
     listTokens,
     revokeToken,
+    getOwnLogin,
+    changeDisplayName,
+    changePassword,
+    ...invitations,
+    ...members,
+    acceptInvitation,
   };
 }
 
@@ -312,9 +470,9 @@ function validatePassword(value: string): string {
 function mapUniqueViolation(error: unknown): unknown {
   switch (constraintOf(error)) {
     case "users_display_name_unique":
-      return new ValidationError("Display name is already taken", ["displayName"]);
+      return new TakenError("Display name is already taken", ["displayName"]);
     case "auth_credentials_login_key":
-      return new ValidationError("Login is already taken", ["login"]);
+      return new TakenError("Login is already taken", ["login"]);
     default:
       return error;
   }

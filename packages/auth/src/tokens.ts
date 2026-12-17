@@ -2,9 +2,10 @@ import { authEvents, authTokens, users } from "@annex-hq/database";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { API_TOKEN_PATTERN, newApiToken, sha256Hex } from "./crypto.ts";
-import { ForbiddenError, NotFoundError, ValidationError } from "./errors.ts";
+import { NotFoundError, ValidationError } from "./errors.ts";
+import { UUID_PATTERN } from "./invitations.ts";
 import type { MemberPrincipal, Principal, Profile, TokenScope } from "./principal.ts";
-import { requireMember } from "./principal.ts";
+import { requireMember, requireSession } from "./principal.ts";
 
 export const TOKEN_NAME_MAX_LENGTH = 60;
 export const TOKEN_SCOPES: readonly TokenScope[] = ["full_access", "read_only"];
@@ -67,19 +68,21 @@ export function createTokens({ db, clock }: Dependencies) {
     return { ...row, token };
   }
 
-  /** The caller's own tokens, newest first, revoked ones included. Never a hash. */
+  /** The caller's own active tokens, newest first. Never a hash. */
   async function listTokens(principal: Principal): Promise<TokenSummary[]> {
     const member = requireMember(principal);
     return db
       .select(summaryColumns)
       .from(authTokens)
-      .where(eq(authTokens.userId, member.userId))
+      .where(and(eq(authTokens.userId, member.userId), isNull(authTokens.revokedAt)))
       .orderBy(desc(authTokens.createdAt));
   }
 
   /** Revokes one of the caller's tokens. Revoking a revoked token changes nothing. */
   async function revokeToken(principal: Principal, input: { id: string }): Promise<void> {
     const member = requireSession(principal);
+    // The database refuses to compare a uuid column with anything else.
+    if (!UUID_PATTERN.test(input.id)) throw new NotFoundError();
     const [own] = await db
       .select({ revokedAt: authTokens.revokedAt })
       .from(authTokens)
@@ -136,12 +139,3 @@ const summaryColumns = {
   lastUsedAt: authTokens.lastUsedAt,
   revokedAt: authTokens.revokedAt,
 };
-
-/** The member of a principal that signed in with a session: a token may not manage tokens. */
-function requireSession(principal: Principal) {
-  const member = requireMember(principal);
-  if (principal.kind === "member" && principal.credential.kind === "token") {
-    throw new ForbiddenError("An API token cannot manage tokens");
-  }
-  return member;
-}

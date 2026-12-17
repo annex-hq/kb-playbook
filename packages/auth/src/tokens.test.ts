@@ -245,7 +245,7 @@ describe("rate limit of failed bearers", () => {
 });
 
 describe("listTokens and revokeToken", () => {
-  test("list only the caller's tokens, newest first, revoked included", async () => {
+  test("list only the caller's active tokens, newest first", async () => {
     const ada = await newMember("Ada");
     const bob = await newMember("Bob");
     const first = await auth.createToken(ada, { name: "first", scope: "full_access" });
@@ -254,9 +254,7 @@ describe("listTokens and revokeToken", () => {
     await auth.createToken(bob, { name: "bob", scope: "full_access" });
     await auth.revokeToken(ada, { id: first.id });
 
-    const list = await auth.listTokens(ada);
-    expect(list.map((t) => t.name)).toEqual(["second", "first"]);
-    expect(list[1]?.revokedAt).toEqual(now);
+    expect((await auth.listTokens(ada)).map((t) => t.name)).toEqual(["second"]);
     await expect(auth.listTokens(anonymous)).rejects.toBeInstanceOf(AuthenticationError);
   });
 
@@ -274,6 +272,18 @@ describe("listTokens and revokeToken", () => {
     await auth.revokeToken(ada, { id });
     const [second] = await db.select().from(authTokens);
     expect(second?.revokedAt).toEqual(first?.revokedAt);
+  });
+
+  test("an id that is not a uuid is not found", async () => {
+    const ada = await newMember("Ada");
+    await expect(auth.revokeToken(ada, { id: "nope" })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  test("two tokens may have the same name", async () => {
+    const ada = await newMember("Ada");
+    await auth.createToken(ada, { name: "ci", scope: "full_access" });
+    await auth.createToken(ada, { name: "ci", scope: "read_only" });
+    expect((await auth.listTokens(ada)).map((t) => t.name)).toEqual(["ci", "ci"]);
   });
 
   test("a token principal cannot revoke tokens", async () => {

@@ -7,6 +7,8 @@ export default function config(phase: string): NextConfig {
   return {
     agentRules: false, // agent instructions are written by the project, not by `next dev`
     experimental: { agentUpgrade: false },
+    // An invitation link carries its token in the path: `next dev` does not log those requests.
+    logging: { incomingRequests: { ignore: [/\/invitation\//] } },
     transpilePackages: ["@annex-hq/knowledge", "@annex-hq/auth"],
     headers: async () => [
       {
