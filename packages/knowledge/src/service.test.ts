@@ -8,9 +8,11 @@ import {
   ValidationError,
 } from "@annex-hq/auth";
 import { entries, entryHistory } from "@annex-hq/database";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { ConflictError, EntryValidationError } from "./errors.ts";
 import type { EntryInput, UpdateEntryInput } from "./input.ts";
+import type { ListEntriesOptions } from "./list-options.ts";
 import { createTestKnowledge } from "./testing.ts";
 
 const now = new Date("2026-03-04T05:06:07.089Z");
@@ -390,6 +392,199 @@ describe("listEntries", () => {
     { limit: 1.5 },
   ] as const)("refuses invalid pagination %#", async (options) => {
     await expect(knowledge.listEntries(ada, options)).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
+describe("listEntries search, filters and sort", () => {
+  const slugs = async (options: ListEntriesOptions, principal: Principal = ada) =>
+    (await knowledge.listEntries(principal, options)).items.map((entry) => entry.slug);
+  const setEntry = (slug: string, values: Partial<typeof entries.$inferInsert>) =>
+    db.update(entries).set(values).where(eq(entries.slug, slug));
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+  test("a query of two words lists only the entries holding both (S2)", async () => {
+    await create({ slug: "one", title: "Deploy previews" });
+    await create({ slug: "both", title: "Deploy previews", summary: "Neon branch per preview" });
+    expect(await slugs({ query: "  deploy \t NEON  " })).toEqual(["both"]);
+    expect(await slugs({ query: "deploy" })).toEqual(["both", "one"]);
+    expect(await slugs({ query: "   " })).toEqual(["both", "one"]);
+  });
+
+  test("matches a substring, and % and _ only as text (S3)", async () => {
+    await create({ slug: "env", title: "Environment variables" });
+    await create({ slug: "percent", title: "Cover 100% of routes" });
+    await create({ slug: "underscore", title: "Name it snake_case" });
+    expect(await slugs({ query: "env" })).toEqual(["env"]);
+    expect(await slugs({ query: "%" })).toEqual(["percent"]);
+    expect(await slugs({ query: "e_c" })).toEqual(["underscore"]);
+    expect(await slugs({ query: "0%" })).toEqual(["percent"]);
+    expect(await slugs({ query: "\\" })).toEqual([]);
+  });
+
+  test("searches slug, applies-when, rule, body and tags; a body-only hit is an index item (S4)", async () => {
+    await create({ slug: "in-body", title: "Pool", body: "Use the Postgres pooler" });
+    await create({ slug: "in-rule", title: "Rule", rule: "Ask POSTGRES first" });
+    await create({ slug: "in-applies", title: "Applies", appliesWhen: "postgresql is used" });
+    await create({ slug: "in-tag", title: "Tag", tags: ["postgres"] });
+    await create({ slug: "postgres-slug", title: "Slug" });
+    await create({
+      slug: "other",
+      title: "Other",
+      rationale: "postgres",
+      notAppliesWhen: "postgres",
+    });
+    const page = await knowledge.listEntries(ada, { query: "postgres" });
+    expect(page.items.map((entry) => entry.slug)).toEqual([
+      "in-applies",
+      "in-body",
+      "in-rule",
+      "postgres-slug",
+      "in-tag",
+    ]);
+    expect(page.total).toBe(5);
+    expect(Object.keys(page.items[1] ?? {}).sort()).toEqual(
+      [
+        "authorName",
+        "private",
+        "slug",
+        "status",
+        "summary",
+        "tags",
+        "title",
+        "updatedAt",
+        "verifiedAt",
+      ].sort(),
+    );
+  });
+
+  test("a tag filter matches one tag exactly whatever its case (S5)", async () => {
+    await create({ slug: "pg", title: "Pg", tags: ["postgres"] });
+    await create({ slug: "ci", title: "Ci", tags: ["ci"] });
+    await create({ slug: "pg-near", title: "Near", tags: ["postgres-pool"] });
+    expect(await slugs({ tag: "Postgres" })).toEqual(["pg"]);
+    expect(await slugs({ tag: " CI " })).toEqual(["ci"]);
+  });
+
+  test("a status filter keeps that status only (S6)", async () => {
+    await create({ slug: "d", title: "D", status: "draft" });
+    await create({ slug: "a", title: "A", status: "active" });
+    await create({ slug: "x", title: "X", status: "deprecated" });
+    expect(await slugs({ status: "active" })).toEqual(["a"]);
+  });
+
+  test("query, tag and status combine with AND (S7)", async () => {
+    const all = { title: "Pool sizing", tags: ["postgres"], status: "active" };
+    await create({ slug: "all", ...all });
+    await create({ slug: "no-query", ...all, title: "Sizing" });
+    await create({ slug: "no-tag", ...all, tags: ["ci"] });
+    await create({ slug: "no-status", ...all, status: "draft" });
+    expect(await slugs({ query: "pool", tag: "Postgres", status: "active" })).toEqual(["all"]);
+  });
+
+  test("not verified for 180 days excludes 180 days ago, lists older ones oldest first (S8)", async () => {
+    for (const [slug, days] of [
+      ["fresh", 0],
+      ["at-180", 180],
+      ["at-180-and-a-half", 180.5],
+      ["at-181", 181],
+      ["at-400", 400],
+    ] as const) {
+      await create({ slug, title: slug === "at-400" ? "A" : "Z" });
+      await setEntry(slug, { verifiedAt: daysAgo(days) });
+    }
+    expect(await slugs({ notVerifiedSinceDays: 180 })).toEqual(["at-400", "at-181"]);
+    expect(await slugs({ notVerifiedSinceDays: 180, order: "desc" })).toEqual(["at-181", "at-400"]);
+    expect(await slugs({ notVerifiedSinceDays: 180, sort: "title" })).toEqual(["at-400", "at-181"]);
+  });
+
+  test("another member's private entry is never a hit, for a member, an admin or an impersonating admin (S9)", async () => {
+    await create({ slug: "secret", title: "Secret", body: "postgres", tags: ["postgres"] });
+    await create({ slug: "shared", title: "Shared", body: "postgres", private: false });
+    const bob = await newMember("Bob");
+    const admin = await newMember("Root", "admin");
+    for (const principal of [bob, admin, { ...bob, impersonatorId: admin.member.userId }]) {
+      expect(await slugs({}, principal)).toEqual(["shared"]);
+      expect(await slugs({ query: "postgres" }, principal)).toEqual(["shared"]);
+      expect(await slugs({ query: "secret" }, principal)).toEqual([]);
+      expect(await slugs({ tag: "postgres" }, principal)).toEqual([]);
+    }
+    expect(
+      await slugs({ query: "postgres" }, { ...ada, impersonatorId: admin.member.userId }),
+    ).toEqual(["secret", "shared"]);
+  });
+
+  test("anonymous and deactivated callers are refused; a read_only token searches as its member (S10)", async () => {
+    await create({ slug: "secret", title: "Secret", body: "postgres" });
+    await create({ slug: "shared", title: "Shared", body: "postgres", private: false });
+    const bob = await newMember("Bob");
+    await create({ slug: "bobs", title: "Bobs", body: "postgres" }, bob);
+    await create({ slug: "unrelated", title: "Unrelated" });
+    await create(
+      { slug: "bobs-active", title: "Bobs active", body: "postgres", status: "active" },
+      bob,
+    );
+    const options = { query: "postgres", status: "draft" } as const;
+    expect(await slugs(options, readOnly(ada))).toEqual(await slugs(options, ada));
+    expect(await slugs(options, readOnly(ada))).toEqual(["secret", "shared"]);
+    expect(await slugs(options, readOnly(bob))).toEqual(["bobs", "shared"]);
+    const gone = await newMember("Gone");
+    await deactivate(gone.member.userId);
+    for (const principal of [anonymous, gone]) {
+      await expect(knowledge.listEntries(principal, options)).rejects.toBeInstanceOf(
+        AuthenticationError,
+      );
+    }
+  });
+
+  test("sorts by status draft, active, deprecated, and by updatedAt, either way (S13)", async () => {
+    await create({ slug: "x", title: "A", status: "deprecated" });
+    await create({ slug: "a", title: "B", status: "active" });
+    await create({ slug: "d", title: "C", status: "draft" });
+    await setEntry("x", { updatedAt: daysAgo(1) });
+    await setEntry("d", { updatedAt: daysAgo(2) });
+    expect(await slugs({ sort: "status", order: "asc" })).toEqual(["d", "a", "x"]);
+    expect(await slugs({ sort: "status" })).toEqual(["d", "a", "x"]);
+    expect(await slugs({ sort: "status", order: "desc" })).toEqual(["x", "a", "d"]);
+    expect(await slugs({ sort: "updatedAt" })).toEqual(["d", "x", "a"]);
+    expect(await slugs({ sort: "updatedAt", order: "desc" })).toEqual(["a", "x", "d"]);
+    expect(await slugs({ sort: "title", order: "desc" })).toEqual(["d", "a", "x"]);
+  });
+
+  test("pages the filtered list and counts its total", async () => {
+    for (let index = 0; index < 5; index += 1) {
+      await create({ slug: `hit-${index}`, title: `Hit ${index}` });
+    }
+    await create({ slug: "miss", title: "Miss" });
+    const page = await knowledge.listEntries(ada, { query: "hit", limit: 2, offset: 2 });
+    expect(page).toMatchObject({ total: 5, limit: 2, offset: 2 });
+    expect(page.items.map((entry) => entry.slug)).toEqual(["hit-2", "hit-3"]);
+  });
+
+  test.each([
+    { status: "published" },
+    { sort: "relevance" },
+    { order: "up" },
+    { notVerifiedSinceDays: -1 },
+    { notVerifiedSinceDays: 1.5 },
+  ])("refuses the invalid option %o", async (options) => {
+    await expect(knowledge.listEntries(ada, options as ListEntriesOptions)).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+  });
+
+  test("a text search over 100 entries answers in under 1 second (S15)", async () => {
+    for (let index = 0; index < 100; index += 1) {
+      await create({
+        slug: `entry-${index}`,
+        title: `Entry ${index}`,
+        body: index % 10 === 0 ? "Uses the postgres pooler" : "Plain text",
+        private: index % 2 === 0,
+      });
+    }
+    const start = performance.now();
+    const page = await knowledge.listEntries(ada, { query: "postgres pooler" });
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(page.total).toBe(10);
   });
 });
 
