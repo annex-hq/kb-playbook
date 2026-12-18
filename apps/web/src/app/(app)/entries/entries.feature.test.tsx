@@ -230,7 +230,7 @@ describe("creation", () => {
     expect(await screen.findByText("Enter a slug")).toBeInTheDocument();
     expect(field("Slug")).toHaveAccessibleDescription("Enter a slug");
     expect(field("Title")).toHaveValue("?! …");
-    expect(await knowledge.listEntries(ada)).toEqual([]);
+    expect(await knowledge.listEntries(ada)).toMatchObject({ items: [], total: 0 });
     expect(server.redirects).toEqual([]);
   });
 
@@ -244,7 +244,7 @@ describe("creation", () => {
 
     expect(await screen.findByText("This slug is already used")).toBeInTheDocument();
     expect(field("Slug")).toHaveValue(SLUG);
-    expect(await knowledge.listEntries(bob)).toEqual([]);
+    expect(await knowledge.listEntries(bob)).toMatchObject({ items: [], total: 0 });
   });
 
   it("S5: a field over its limit and an 11th tag are refused under their fields, writing nothing", async () => {
@@ -268,7 +268,7 @@ describe("creation", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Use at most 300 characters")).not.toBeInTheDocument();
-    expect(await knowledge.listEntries(ada)).toEqual([]);
+    expect(await knowledge.listEntries(ada)).toMatchObject({ items: [], total: 0 });
     expect(server.redirects).toEqual([]);
   });
 });
@@ -458,7 +458,7 @@ describe("entry actions", () => {
     await userEvent.click(dialog().getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(server.redirects).toEqual(["/?deleted=1"]));
-    expect(await knowledge.listEntries(ada)).toEqual([]);
+    expect(await knowledge.listEntries(ada)).toMatchObject({ items: [], total: 0 });
 
     // The page left open in another tab: its Delete once more.
     server.redirects.length = 0;
@@ -528,7 +528,7 @@ describe("who may not", () => {
         await expect(call()).rejects.toBeInstanceOf(AuthenticationError);
       }
       expect(await read(bob)).toEqual(before);
-      expect(await knowledge.listEntries(bob)).toHaveLength(1);
+      expect((await knowledge.listEntries(bob)).items).toHaveLength(1);
       expect(server.redirects).toEqual([]);
     },
   );

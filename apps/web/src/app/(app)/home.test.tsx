@@ -40,7 +40,7 @@ async function violations(container: Element) {
 
 describe("home", () => {
   it("says there is no entry yet and offers to create one, without axe violation", async () => {
-    listEntries.mockResolvedValue([]);
+    listEntries.mockResolvedValue({ items: [], total: 0, limit: 100, offset: 0 });
     const { container } = await renderScreen();
 
     expect(screen.getByText("No entries yet")).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe("home", () => {
   });
 
   it("says that an entry was deleted, and takes the flag off the address", async () => {
-    listEntries.mockResolvedValue([]);
+    listEntries.mockResolvedValue({ items: [], total: 0, limit: 100, offset: 0 });
     window.history.replaceState(null, "", "/?deleted=1");
     render(await Home({ searchParams: Promise.resolve({ deleted: "1" }) }));
     expect(await screen.findByText("Entry deleted")).toBeInTheDocument();
@@ -60,15 +60,22 @@ describe("home", () => {
   });
 
   it("links the visible entries in the order of the service, without axe violation", async () => {
-    listEntries.mockResolvedValue(
-      ["alpha", "beta"].map((slug) => ({
+    listEntries.mockResolvedValue({
+      items: ["alpha", "beta"].map((slug) => ({
         slug,
         title: `Title ${slug}`,
         summary: `About ${slug}`,
-        status: "draft",
+        tags: [],
+        status: "draft" as const,
         private: true,
+        updatedAt: new Date("2026-01-01"),
+        verifiedAt: new Date("2026-01-01"),
+        authorName: "Ada",
       })),
-    );
+      total: 2,
+      limit: 100,
+      offset: 0,
+    });
     const { container } = await renderScreen();
 
     expect(listEntries).toHaveBeenCalledWith(principal);

@@ -5,6 +5,7 @@ import {
   type MemberPrincipal,
   NotFoundError,
   type Principal,
+  ValidationError,
 } from "@annex-hq/auth";
 import { entries, entryHistory } from "@annex-hq/database";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
@@ -36,6 +37,7 @@ const create = (values: Partial<EntryInput> = {}, principal: Principal = ada) =>
   knowledge.createEntry(principal, input(values));
 const stored = () => db.select().from(entries);
 const history = () => db.select().from(entryHistory);
+const emptyPage = { items: [], total: 0, limit: 100, offset: 0 };
 
 async function problems(values: Partial<EntryInput>) {
   const error = await create(values).then(
@@ -258,7 +260,7 @@ describe("fields", () => {
 
 describe("rights", () => {
   const slugs = async (principal: Principal) =>
-    (await knowledge.listEntries(principal)).map((entry) => entry.slug);
+    (await knowledge.listEntries(principal)).items.map((entry) => entry.slug);
 
   beforeEach(async () => {
     await create({ slug: "secret", title: "Secret" });
@@ -321,15 +323,74 @@ describe("rights", () => {
   });
 });
 
-test("the list is sorted by title, A to Z, whatever the case and accents", async () => {
-  expect(await knowledge.listEntries(ada)).toEqual([]);
-  for (const title of ["zeta", "Éclair", "Beta", "alpha"]) await create({ title });
-  expect((await knowledge.listEntries(ada)).map((entry) => entry.title)).toEqual([
-    "alpha",
-    "Beta",
-    "Éclair",
-    "zeta",
-  ]);
+describe("listEntries", () => {
+  test("defaults to limit 100, offset 0 and an empty page", async () => {
+    await expect(knowledge.listEntries(ada)).resolves.toEqual(emptyPage);
+    await expect(knowledge.listEntries(ada, {})).resolves.toEqual(emptyPage);
+  });
+
+  test("each item exposes the R5 fields only", async () => {
+    await create({ slug: "listed", title: "Listed", tags: ["env-vars"], private: false });
+    expect((await knowledge.listEntries(ada)).items).toEqual([
+      {
+        slug: "listed",
+        title: "Listed",
+        summary: required.summary,
+        tags: ["env-vars"],
+        status: "draft",
+        private: false,
+        updatedAt: now,
+        verifiedAt: now,
+        authorName: "Ada",
+      },
+    ]);
+  });
+
+  test("sorts by title A to Z with case and accents, then slug when titles match", async () => {
+    for (const title of ["zeta", "Éclair", "Beta", "alpha"]) await create({ title });
+    await create({ slug: "dup-b", title: "dup" });
+    await create({ slug: "dup-a", title: "dup" });
+    expect((await knowledge.listEntries(ada)).items.map((entry) => entry.title)).toEqual([
+      "alpha",
+      "Beta",
+      "dup",
+      "dup",
+      "Éclair",
+      "zeta",
+    ]);
+    const dups = (await knowledge.listEntries(ada)).items.filter((entry) => entry.title === "dup");
+    expect(dups.map((entry) => entry.slug)).toEqual(["dup-a", "dup-b"]);
+  });
+
+  test("returns 100 items and total 150, then the next 50 from offset 100", async () => {
+    for (let index = 0; index < 150; index += 1) {
+      await create({ slug: `e-${String(index).padStart(3, "0")}`, title: `Entry ${index}` });
+    }
+    const all = (await knowledge.listEntries(ada, { limit: 200 })).items;
+    expect(all).toHaveLength(150);
+    const first = await knowledge.listEntries(ada);
+    expect(first).toMatchObject({ total: 150, limit: 100, offset: 0 });
+    expect(first.items).toEqual(all.slice(0, 100));
+    const second = await knowledge.listEntries(ada, { offset: 100 });
+    expect(second).toMatchObject({ total: 150, limit: 100, offset: 100 });
+    expect(second.items).toEqual(all.slice(100));
+  });
+
+  test("lowers a limit above 200 to 200", async () => {
+    const page = await knowledge.listEntries(ada, { limit: 500 });
+    expect(page.limit).toBe(200);
+    expect(page.items).toEqual([]);
+  });
+
+  test.each([
+    { offset: -1 },
+    { offset: 1.5 },
+    { limit: 0 },
+    { limit: -5 },
+    { limit: 1.5 },
+  ] as const)("refuses invalid pagination %#", async (options) => {
+    await expect(knowledge.listEntries(ada, options)).rejects.toBeInstanceOf(ValidationError);
+  });
 });
 
 describe("update", () => {

@@ -12,7 +12,7 @@ export default async function Home({
   searchParams: Promise<{ deleted?: string }>;
 }) {
   const { deleted } = await searchParams;
-  const entries = await listEntries(await getPrincipal());
+  const { items: entries } = await listEntries(await getPrincipal());
   return (
     <div className="flex max-w-reading flex-col gap-6">
       <h1 className="text-2xl font-semibold">{messages.entriesTitle}</h1>

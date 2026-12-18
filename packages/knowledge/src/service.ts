@@ -11,6 +11,7 @@ import { and, desc, eq, lt, or } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { ConflictError } from "./errors.ts";
 import { type EntryInput, parseEntry, type UpdateEntryInput } from "./input.ts";
+import { type ListEntriesOptions, parseListPagination } from "./pagination.ts";
 import type { EntryStatus } from "./rules.ts";
 
 export type Entry = typeof entries.$inferSelect & {
@@ -26,13 +27,24 @@ export type EditableEntry = Entry & {
   canMakePrivate: boolean;
 };
 
-/** What the list of entries shows of one. */
+/** One index item of `listEntries` (R5): no `rule`, `rationale` or `body`. */
 export type EntrySummary = {
   slug: string;
   title: string;
   summary: string;
+  tags: string[];
   status: EntryStatus;
   private: boolean;
+  updatedAt: Date;
+  verifiedAt: Date;
+  authorName: string;
+};
+
+export type EntryListPage = {
+  items: EntrySummary[];
+  total: number;
+  limit: number;
+  offset: number;
 };
 
 /** One write of an entry: who, what, which fields, when. */
@@ -298,23 +310,31 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
     });
   }
 
-  /** The entries the caller may see, by title, A to Z. */
-  async function listEntries(principal: Principal): Promise<EntrySummary[]> {
+  /** The entries the caller may see, by title A–Z then slug, as one page. */
+  async function listEntries(
+    principal: Principal,
+    options?: ListEntriesOptions,
+  ): Promise<EntryListPage> {
     const member = await requireReader(principal);
+    const { limit, offset } = parseListPagination(options);
     const rows = await db
       .select({
         slug: entries.slug,
         title: entries.title,
         summary: entries.summary,
+        tags: entries.tags,
         status: entries.status,
         private: entries.private,
+        updatedAt: entries.updatedAt,
+        verifiedAt: entries.verifiedAt,
+        authorName: users.displayName,
       })
       .from(entries)
+      .innerJoin(users, eq(users.id, entries.authorId))
       .where(visibleTo(member));
     // Sorted here: the order must not depend on the collation of the database.
-    return rows.sort(
-      (a, b) => byTitle.compare(a.title, b.title) || byTitle.compare(a.slug, b.slug),
-    );
+    rows.sort((a, b) => byTitle.compare(a.title, b.title) || byTitle.compare(a.slug, b.slug));
+    return { items: rows.slice(offset, offset + limit), total: rows.length, limit, offset };
   }
 
   return {

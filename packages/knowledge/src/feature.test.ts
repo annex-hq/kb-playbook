@@ -225,7 +225,7 @@ describe("entries", () => {
       expect(error, name).toBeInstanceOf(NotFoundError);
       expect((error as Error).message, name).toBe("Entry not found");
     }
-    expect(await list()).toEqual([]);
+    expect(await list()).toMatchObject({ items: [], total: 0 });
     expect(await snapshot()).toEqual(before);
   });
 
@@ -399,7 +399,12 @@ describe("entries", () => {
 
     expect(await reads(token).get()).toMatchObject({ slug: SLUG });
     expect(await reads(token).getForEdit()).toMatchObject({ slug: SLUG });
-    expect(await reads(token).list()).toMatchObject([{ slug: SLUG }]);
+    expect(await reads(token).list()).toMatchObject({
+      items: [{ slug: SLUG }],
+      total: 1,
+      limit: 100,
+      offset: 0,
+    });
     expect((await reads(token).history()).lines).toHaveLength(1);
     for (const [name, call] of Object.entries(writes(token, input))) {
       expect(await refusal(call()), name).toBeInstanceOf(ForbiddenError);
@@ -408,15 +413,20 @@ describe("entries", () => {
   });
 
   test("S18: the list is empty, then holds the visible titles A to Z, never another's private one", async () => {
-    expect(await knowledge.listEntries(ada)).toEqual([]);
+    expect(await knowledge.listEntries(ada)).toMatchObject({
+      items: [],
+      total: 0,
+      limit: 100,
+      offset: 0,
+    });
     await create({ title: "Zebra" });
-    expect(await knowledge.listEntries(bob)).toEqual([]);
+    expect(await knowledge.listEntries(bob)).toMatchObject({ items: [], total: 0 });
     await create({ title: "mango", private: false }, bob);
     await create({ title: "Éclair", private: false }, bob);
     await create({ title: "Apple" });
     await create({ title: "Banana" }, bob);
 
-    expect((await knowledge.listEntries(ada)).map((entry) => entry.title)).toEqual([
+    expect((await knowledge.listEntries(ada)).items.map((entry) => entry.title)).toEqual([
       "Apple",
       "Éclair",
       "mango",
