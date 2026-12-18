@@ -45,6 +45,21 @@ const TOO_MANY_BLOCKS = new RegExp(
   "m",
 );
 
+/**
+ * Links, images and emphasis left open in one paragraph: the parser's time grows faster than the
+ * square of their number (measured: 500 ![ take 0.3 s, 2,500 take 7 s). Far more than a written text.
+ */
+const MAX_OPENERS = 500;
+
+function tooManyOpeners(text: string) {
+  return text.split(/\n[ \t]*\n/).some((paragraph) => {
+    let count = 0;
+    for (const char of paragraph)
+      if ((char === "[" || char === "*") && ++count > MAX_OPENERS) return true;
+    return false;
+  });
+}
+
 const PLAIN_TEXT = "whitespace-pre-wrap break-words";
 
 /** The part of a Markdown syntax tree that the nesting limit reads and writes. */
@@ -119,12 +134,12 @@ const components: Components = {
 
 /**
  * The text of a member written in GitHub Flavored Markdown. Raw HTML is dropped, `javascript:` and
- * `data:` addresses are emptied and no image is loaded. A text nested too deep is shown as written.
+ * `data:` addresses are emptied and no image is loaded. A text nested too deep, or with too many open links or emphases, is shown as written.
  */
 export function Markdown({ children }: { children: string }) {
   // Several texts share a page: the anchors of their footnotes must not collide.
   const prefix = `${useId()}-`;
-  if (TOO_MANY_BLOCKS.test(children)) {
+  if (TOO_MANY_BLOCKS.test(children) || tooManyOpeners(children)) {
     return (
       <div className="markdown">
         <p className={PLAIN_TEXT}>{children}</p>
