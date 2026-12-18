@@ -13,11 +13,12 @@ Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm
 - [dependencies.md](dependencies.md): Renovate cadence, the owner who reviews update pull requests and the merge rule.
 - [deployment.md](deployment.md): Vercel and Neon hosting, branches and environments, the build command, the preview workflow, the setup actions, the promotion to production and how to reproduce a Vercel build locally.
 - [design-system.md](design-system.md): Tailwind tokens (colour roles, light and dark themes, contrast), the base components and the rule "role tokens only".
+- [entries.md](entries.md): entry fields, privacy, writes, history, Markdown rendering and the entry screens.
 - [interface-standards.md](interface-standards.md): accessibility, performance, SEO, mobile-first and strings standards, and the app shell layout.
 - [mcp.md](mcp.md): the MCP server (`/mcp/consult` and `/mcp/manage`), bearer-only authentication, the tool registry and how to connect a client.
 - [persistence.md](persistence.md): migrations, `getDb()`, `createTestDb()` and the rules for schema changes.
 - [runbook.md](runbook.md): the Neon plan and point-in-time restore window, how to restore, the `verify-restore` check, the restore drill log, the promotion to production and the rollback.
-- [security.md](security.md): security headers sent on every response and the rate limiter usage rule.
+- [security.md](security.md): security headers sent on every response, how Markdown is rendered and the rate limiter usage rule.
 - [testing.md](testing.md): test levels, Vitest setup, the PGlite test database, the privacy and history test matrix and the rules `pnpm check:tests` enforces.
 
 ## Update rule

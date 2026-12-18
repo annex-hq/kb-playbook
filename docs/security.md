@@ -17,6 +17,10 @@ The app is behind authentication and exposed to the internet: every response car
 
 A feature that needs another origin (an image host, an API) widens the matching CSP directive in `security-headers.ts` and its test in the same change.
 
+## Markdown
+
+Markdown written by members is rendered without raw HTML, with `javascript:` and `data:` links neutralised and no external image loaded. One component renders it, `apps/web/src/components/Markdown.tsx` (`react-markdown` and `remark-gfm`, `skipHtml`, no raw HTML plugin): a refused address leaves the text of the link, and every image is shown as a link to it. A text nested more than 100 levels deep in its syntax tree (each list level counts twice) is shown as plain text, so that it cannot overflow the call stack. `Markdown.test.tsx` covers these rules.
+
 ## Rate limiter
 
 `limit({ key, max, windowSeconds })` in `packages/auth` (`src/rate-limit.ts`) returns `{ allowed, retryAfterSeconds }`. It is a fixed window per key: the first call of a key starts the window, each call counts (refused ones included), and the first call after `windowSeconds` starts a new window. Counters live in the `rate_limits` Postgres table (one atomic upsert per call), so every serverless instance shares them. `createRateLimiter(db, clock)` builds the same limiter on any database and clock; tests use it with `createTestDb`.
