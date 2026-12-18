@@ -1,6 +1,6 @@
 # Continuous integration
 
-`.github/workflows/check.yml` runs on every pull request to `main` and on every push to `main` or `production`. A newer run on the same ref cancels the one in progress (`concurrency` per ref).
+`.github/workflows/check.yml` runs on every pull request, whatever its base branch, and on every push to `main` or `production`. A newer run on the same ref cancels the one in progress (`concurrency` per ref).
 
 ## Steps
 
