@@ -59,7 +59,7 @@ Vitest, one `test` script per package run by `turbo run test`, colocated `*.test
 
 ## CI
 
-`.github/workflows/check.yml` on pull requests to `main` and pushes to `main` and `production` runs `pnpm test`, `pnpm typecheck`, `pnpm lint` with no secret; Node version from `.nvmrc`, pnpm from `packageManager`; actions pinned by major version, bumped through Renovate. `pnpm build` and end-to-end tests stay out of CI. Dependencies are exact versions with a lockfile; lint and format use Biome alone.
+`.github/workflows/check.yml` on every pull request and pushes to `main` and `production` runs `pnpm test`, `pnpm typecheck`, `pnpm lint` with no secret; Node version from `.nvmrc`, pnpm from `packageManager`; actions pinned by major version, bumped through Renovate. `pnpm build` and end-to-end tests stay out of CI. Dependencies are exact versions with a lockfile; lint and format use Biome alone.
 
 <!-- agent-deck:skills:start -->
 ## Skills
