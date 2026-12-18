@@ -1,10 +1,11 @@
 "use server";
 
-import type { HistoryPage } from "@annex-hq/knowledge";
+import type { EntryListPage, HistoryPage } from "@annex-hq/knowledge";
 import * as knowledge from "@annex-hq/knowledge";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getPrincipal } from "../../../lib/principal";
+import { type ListFilters, listOptions } from "../list-params";
 import { createEntryActions } from "./entry-actions";
 import type { EntryFormState } from "./form-state";
 
@@ -42,6 +43,14 @@ export async function deleteEntryAction(slug: string): Promise<void> {
   revalidatePath("/");
   revalidatePath(`/entries/${slug}`);
   redirect(outcome.redirect);
+}
+
+/** The page of the home list with these filters from `offset`, for "Load more". */
+export async function loadEntriesAction(
+  filters: ListFilters,
+  offset: number,
+): Promise<EntryListPage> {
+  return knowledge.listEntries(await getPrincipal(), listOptions(filters, offset));
 }
 
 export async function loadHistoryAction(slug: string, cursor: number): Promise<HistoryPage | null> {

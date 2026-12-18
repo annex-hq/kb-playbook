@@ -1,13 +1,15 @@
 import { ValidationError } from "@annex-hq/auth";
-import { ENTRY_STATUSES, type EntryStatus } from "./rules.ts";
+import {
+  ENTRY_STATUSES,
+  type EntryStatus,
+  LIST_ORDERS,
+  LIST_SORTS,
+  type ListOrder,
+  type ListSort,
+} from "./rules.ts";
 
 export const DEFAULT_LIMIT = 100;
 export const MAX_LIMIT = 200;
-
-export const LIST_SORTS = ["title", "status", "updatedAt"] as const;
-export type ListSort = (typeof LIST_SORTS)[number];
-export const LIST_ORDERS = ["asc", "desc"] as const;
-export type ListOrder = (typeof LIST_ORDERS)[number];
 
 /** What a channel asks of `listEntries`: filters that combine with AND, an order, a page. */
 export type ListEntriesOptions = {

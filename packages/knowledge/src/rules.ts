@@ -22,6 +22,12 @@ export const TAG_MAX_LENGTH = 40;
 export const ENTRY_STATUSES = ["draft", "active", "deprecated"] as const;
 export type EntryStatus = (typeof ENTRY_STATUSES)[number];
 
+/** The orders `listEntries` sorts by, and their directions. */
+export const LIST_SORTS = ["title", "status", "updatedAt"] as const;
+export type ListSort = (typeof LIST_SORTS)[number];
+export const LIST_ORDERS = ["asc", "desc"] as const;
+export type ListOrder = (typeof LIST_ORDERS)[number];
+
 /** Lowercase letters, digits and single hyphens, none at either end: a slug, and a tag. */
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 

@@ -1,22 +1,34 @@
 import { listEntries } from "@annex-hq/knowledge";
 import { getPrincipal } from "../../lib/principal";
 import { messages } from "../../messages/en";
+import { EntryFilters } from "./EntryFilters";
+import { EntryResults } from "./EntryResults";
 import { EntryToast } from "./entries/[slug]/EntryToast";
+import {
+  isFiltered,
+  listHref,
+  listOptions,
+  readListParams,
+  type SearchParams,
+} from "./list-params";
 
 const linkClass =
-  "flex min-h-11 items-center font-semibold text-accent outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent";
+  "flex min-h-11 items-center self-start font-semibold text-accent outline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent";
 
-export default async function Home({
-  searchParams,
-}: {
-  searchParams: Promise<{ deleted?: string }>;
-}) {
-  const { deleted } = await searchParams;
-  const { items: entries } = await listEntries(await getPrincipal());
+export default async function Home({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = await searchParams;
+  const filters = readListParams(params);
+  const principal = await getPrincipal();
+  const first = await listEntries(principal, listOptions(filters, 0));
+  // Nothing matches: the team has no visible entry at all, or the filters match none of them.
+  const empty =
+    first.total === 0 &&
+    (!isFiltered(filters) || (await listEntries(principal, { limit: 1 })).total === 0);
+
   return (
-    <div className="flex max-w-reading flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">{messages.entriesTitle}</h1>
-      {entries.length === 0 ? (
+      {empty ? (
         <div>
           <p className="text-text-muted">{messages.noEntries}</p>
           <a href="/new-entry" className={linkClass}>
@@ -24,21 +36,21 @@ export default async function Home({
           </a>
         </div>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {entries.map((entry) => (
-            <li
-              key={entry.slug}
-              className="flex flex-col rounded-card border border-border bg-surface px-4 py-2 break-words"
-            >
-              <a href={`/entries/${entry.slug}`} className={linkClass}>
-                {entry.title}
+        <>
+          <EntryFilters filters={filters} />
+          {first.total === 0 ? (
+            <div>
+              <p className="text-text-muted">{messages.noEntryMatches}</p>
+              <a href="/" className={linkClass}>
+                {messages.clearFilters}
               </a>
-              <p className="text-text-muted">{entry.summary}</p>
-            </li>
-          ))}
-        </ul>
+            </div>
+          ) : (
+            <EntryResults key={listHref(filters)} filters={filters} first={first} />
+          )}
+        </>
       )}
-      {deleted ? <EntryToast message={messages.entryDeleted} /> : null}
+      {params.deleted ? <EntryToast message={messages.entryDeleted} /> : null}
     </div>
   );
 }
