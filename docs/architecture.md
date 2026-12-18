@@ -32,6 +32,8 @@ Imports go strictly downward.
 
 ## Checks
 
+`@annex-hq/knowledge/rules` is pure (it imports nothing): it holds the input rules that the services and the client components share. The other entry points of the business packages reach the database and stay on the server.
+
 `pnpm check:boundaries` scans `apps/web` for imports of (and dependencies on) `@annex-hq/database` and fails on any. It runs in `pnpm lint`; its own test (`scripts/check-boundaries.test.mjs`) runs in `pnpm test`.
 
 `pnpm check:docs` fails when a `docs/*.md` file is not linked from `docs/README.md`. It runs in `pnpm lint`; its test (`scripts/check-docs.test.mjs`) runs in `pnpm test`.

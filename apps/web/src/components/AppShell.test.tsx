@@ -107,6 +107,18 @@ describe("AppShell", () => {
     }
   });
 
+  it("adds the New entry link for every member", () => {
+    for (const profile of ["member", "admin"] as const) {
+      const { unmount } = render(
+        <AppShell profile={profile}>
+          <h1>Page</h1>
+        </AppShell>,
+      );
+      expect(screen.getByRole("link", { name: "New entry" })).toHaveAttribute("href", "/new-entry");
+      unmount();
+    }
+  });
+
   it("renders the banner slot above the top bar", () => {
     render(
       <AppShell banner={<div role="status">Impersonating</div>}>

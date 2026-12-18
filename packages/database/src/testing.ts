@@ -1,8 +1,11 @@
+import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { migrationsFolder } from "./migrations.ts";
+
+// Not `migrations.ts`: in a jsdom test, Vite turns its `new URL` into a web address.
+const migrationsFolder = join(import.meta.dirname, "../migrations");
 
 /**
  * An in-memory PGlite database with the real migration files applied.

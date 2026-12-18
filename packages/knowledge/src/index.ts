@@ -1,3 +1,22 @@
-export type { ConflictCode } from "./errors.ts";
-export { ConflictError } from "./errors.ts";
-export const knowledgePlaceholder = "knowledge";
+export {
+  createEntry,
+  deleteEntry,
+  getEntry,
+  getEntryForEdit,
+  getEntryHistory,
+  listEntries,
+  updateEntry,
+  verifyEntry,
+} from "./default.ts";
+export type { ConflictCode, Problem } from "./errors.ts";
+export { ConflictError, EntryValidationError } from "./errors.ts";
+export type { EntryInput, UpdateEntryInput } from "./input.ts";
+export type { EntryStatus } from "./rules.ts";
+export type {
+  EditableEntry,
+  Entry,
+  EntrySummary,
+  HistoryLine,
+  HistoryPage,
+} from "./service.ts";
+export { createKnowledge } from "./service.ts";
