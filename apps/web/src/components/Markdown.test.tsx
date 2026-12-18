@@ -110,6 +110,24 @@ describe("Markdown", () => {
     30_000,
   );
 
+  it.each([
+    ["images", `${"![".repeat(2500)}x${"](a)".repeat(2500)}`],
+    ["emphasis", "*a".repeat(10_000)],
+    ["links", `${"[".repeat(5000)}x${"](a)".repeat(3000)}`],
+  ])("shows %s left open in one paragraph as plain text, quickly", (_, text) => {
+    const start = Date.now();
+    const container = view(text);
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(container.textContent).toBe(text);
+  });
+
+  it("still renders many links in separate paragraphs", () => {
+    const text = Array.from({ length: 600 }, (_, i) => `[a${i}](https://example.com/${i})`).join(
+      "\n\n",
+    );
+    expect(view(text).querySelectorAll("a")).toHaveLength(600);
+  });
+
   it("still renders ordinary nesting", () => {
     const container = view(`${"> ".repeat(10)}- **a _b_ c**`);
     expect(container.querySelectorAll("blockquote")).toHaveLength(10);
