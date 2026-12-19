@@ -62,4 +62,4 @@ A list endpoint takes `limit` (default 100, capped at 200: a larger value is low
 
 ## Tests
 
-`lib/api/with-api.test.ts` (the helper and the error mapping), `pagination.test.ts`, `openapi.test.ts` (validity as OpenAPI 3.1), `routes.test.ts` (every route file is wrapped and declared) and `app/api/openapi.json/route.test.ts` (real tokens on `createTestDb`: valid, unknown, deactivated owner, cookie only).
+`lib/api/with-api.test.ts` (the helper and the error mapping), `pagination.test.ts`, `openapi.test.ts` (validity as OpenAPI 3.1), `routes.test.ts` (every route file is wrapped and declared) and `app/api/openapi.json/route.test.ts` (real tokens on `createTestDb`: valid, unknown, deactivated owner, cookie only). `app/api/consult/consult.feature.test.ts` runs the consult acceptance scenarios on the consult route handlers (see [testing.md](testing.md)).
