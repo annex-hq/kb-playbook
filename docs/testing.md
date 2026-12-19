@@ -37,3 +37,5 @@ Written by the tickets that build each feature, following these rules:
 - Each channel is tested for these identities: unauthenticated, another member, author, `read_only` token, deactivated member, admin, impersonating admin.
 - Every write is checked for a history line.
 - A stale update is refused on every channel.
+
+Feature-level acceptance for a whole surface lives in `*.feature.test.ts` beside the code it exercises. The consult scenarios (S1–S14) run in `packages/knowledge/src/consult.feature.test.ts`, `apps/web/src/app/api/consult/consult.feature.test.ts` and `apps/web/src/lib/mcp/consult.feature.test.ts`.

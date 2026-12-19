@@ -13,6 +13,8 @@ export const MAX_LIMIT = 200;
 
 /** What a channel asks of `listEntries`: filters that combine with AND, an order, a page. */
 export type ListEntriesOptions = {
+  /** When true, only `active` entries are returned (visibility rules unchanged). */
+  activeOnly?: boolean | undefined;
   /** Words split on whitespace, each a case-insensitive substring of a searched field or a tag. */
   query?: string | undefined;
   status?: EntryStatus | undefined;
@@ -28,6 +30,7 @@ export type ListEntriesOptions = {
 
 /** The options of `listEntries` once parsed: blank filters dropped, defaults applied. */
 export type ListEntriesQuery = {
+  activeOnly: boolean;
   words: string[];
   status: EntryStatus | undefined;
   tag: string | undefined;
@@ -75,7 +78,10 @@ export function parseListEntriesOptions(options: ListEntriesOptions = {}): ListE
     throw new ValidationError(`Invalid fields: ${invalid.join(", ")}`, invalid);
   }
 
+  const activeOnly = options.activeOnly === true;
+
   return {
+    activeOnly,
     words: clean(options.query)
       .split(/\s+/)
       .filter((word) => word !== ""),

@@ -1,6 +1,7 @@
 import { AuthenticationError, type MemberPrincipal, type Principal } from "@annex-hq/auth";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { z } from "zod";
+import { toErrorResponse } from "../api/with-api.ts";
 
 export type McpSurface = "consult" | "manage";
 
@@ -81,8 +82,16 @@ export function buildServer({
       tool.name,
       { ...(tool.description ? { description: tool.description } : {}), inputSchema: tool.schema },
       async (input: z.infer<z.ZodObject<z.ZodRawShape>>) => {
-        const result = await tool.handler(principal, input);
-        return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+        try {
+          const result = await tool.handler(principal, input);
+          return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+        } catch (error) {
+          const response = toErrorResponse(error);
+          return {
+            isError: true,
+            content: [{ type: "text" as const, text: JSON.stringify(await response.json()) }],
+          };
+        }
       },
     );
   }

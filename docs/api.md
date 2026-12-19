@@ -41,6 +41,14 @@ Request bodies and queries are validated with `parseOrThrow(schema, value)` (`li
 
 A list endpoint takes `limit` (default 100, capped at 200: a larger value is lowered, not refused) and `offset` (default 0); an invalid value (negative offset, `limit` below 1, not an integer) is a 422. `parsePagination(searchParams)` returns `{ limit, offset }`; `paginated(items, total, pagination)` builds the answer `{ items, total, limit, offset }`; `paginationQuery` and `paginatedSchema(item)` describe them in the specification.
 
+## Consult read routes
+
+`GET /api/consult/entries` — index of visible `active` entries: `{ items, total, limit, offset }`. Query: `q`, `tag`, `notVerified`, `sort`, `order`, `limit`, `offset` (no `status`). Each item: `slug`, `title`, `summary`, `tags`, `status`, `private`, `updatedAt`, `verifiedAt`.
+
+`GET /api/consult/entries/{slug}` — one visible `active` entry, all entry fields except owner and history; `category` is `null` until increment 2. Missing, hidden or not `active`: 404.
+
+`GET /api/consult/categories` — `{ items: [] }` until increment 2.
+
 ## Specification
 
 `GET /api/openapi.json` returns an OpenAPI 3.1 document built by `buildOpenApi(apiRoutes)` (`lib/api/openapi.ts`) from the `RouteSpec` list in `lib/api/routes.ts`, using the zod schemas that validate the requests (`z.toJSONSchema`). It documents the two surfaces, the bearer scheme, the error shape (`components.schemas.Error`) and the pagination. Every route gets 401, 429 and 500; a route lists its own 403, 404, 409 and 422 in `errors`.
@@ -54,4 +62,4 @@ A list endpoint takes `limit` (default 100, capped at 200: a larger value is low
 
 ## Tests
 
-`lib/api/with-api.test.ts` (the helper and the error mapping), `pagination.test.ts`, `openapi.test.ts` (validity as OpenAPI 3.1), `routes.test.ts` (every route file is wrapped and declared) and `app/api/openapi.json/route.test.ts` (real tokens on `createTestDb`: valid, unknown, deactivated owner, cookie only).
+`lib/api/with-api.test.ts` (the helper and the error mapping), `pagination.test.ts`, `openapi.test.ts` (validity as OpenAPI 3.1), `routes.test.ts` (every route file is wrapped and declared) and `app/api/openapi.json/route.test.ts` (real tokens on `createTestDb`: valid, unknown, deactivated owner, cookie only). `app/api/consult/consult.feature.test.ts` runs the consult acceptance scenarios on the consult route handlers (see [testing.md](testing.md)).

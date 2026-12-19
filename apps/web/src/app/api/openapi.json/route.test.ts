@@ -27,7 +27,10 @@ describe("GET /api/openapi.json", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       openapi: "3.1.0",
-      paths: { "/api/openapi.json": { get: expect.any(Object) } },
+      paths: {
+        "/api/openapi.json": { get: expect.any(Object) },
+        "/api/consult/entries": { get: expect.any(Object) },
+      },
     });
   });
 
