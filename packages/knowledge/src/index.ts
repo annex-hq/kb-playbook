@@ -15,6 +15,7 @@ export type { ListEntriesOptions } from "./list-options.ts";
 export type { EntryStatus, ListOrder, ListSort } from "./rules.ts";
 export { LIST_ORDERS, LIST_SORTS } from "./rules.ts";
 export type {
+  ConsultEntryIndexItem,
   EditableEntry,
   Entry,
   EntryListPage,
@@ -22,4 +23,4 @@ export type {
   HistoryLine,
   HistoryPage,
 } from "./service.ts";
-export { createKnowledge } from "./service.ts";
+export { createKnowledge, toConsultIndexItem } from "./service.ts";

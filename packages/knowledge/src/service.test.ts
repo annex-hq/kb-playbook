@@ -260,6 +260,80 @@ describe("fields", () => {
   });
 });
 
+describe("listEntries activeOnly", () => {
+  const slugs = async (principal: Principal, activeOnly = true) =>
+    (await knowledge.listEntries(principal, { activeOnly })).items.map((entry) => entry.slug);
+
+  test("returns only visible active entries, including the author's private (S1)", async () => {
+    await create({ slug: "draft", title: "Draft" });
+    await create({ slug: "deprecated", title: "Old", status: "deprecated" });
+    await create({ slug: "secret", title: "Secret", status: "active" });
+    await create({ slug: "shared", title: "Shared", status: "active", private: false });
+    const bob = await newMember("Bob");
+    await create({ slug: "bobs-secret", title: "Bob secret", status: "active" }, bob);
+
+    for (const principal of [ada, readOnly(ada)]) {
+      const page = await knowledge.listEntries(principal, { activeOnly: true });
+      expect(page.items.map((entry) => entry.slug)).toEqual(["secret", "shared"]);
+      for (const item of page.items) expect(item.status).toBe("active");
+    }
+    const admin = await newMember("Root", "admin");
+    const impersonating: Principal = { ...ada, impersonatorId: admin.member.userId };
+    expect(await slugs(bob)).toEqual(["bobs-secret", "shared"]);
+    expect(await slugs(admin)).toEqual(["shared"]);
+    expect(await slugs(impersonating)).toEqual(["secret", "shared"]);
+  });
+
+  test("with activeOnly, q, tag and notVerified combine with AND (S5)", async () => {
+    const setEntry = (slug: string, values: Partial<typeof entries.$inferInsert>) =>
+      db.update(entries).set(values).where(eq(entries.slug, slug));
+    const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+    await create({
+      slug: "hit",
+      title: "Hit",
+      summary: "postgres",
+      status: "active",
+      tags: ["env-vars"],
+      private: false,
+    });
+    await create({
+      slug: "draft-hit",
+      title: "Draft hit",
+      summary: "postgres",
+      tags: ["env-vars"],
+    });
+    await create({
+      slug: "miss",
+      title: "Miss",
+      summary: "plain",
+      status: "active",
+      private: false,
+    });
+    await setEntry("hit", { verifiedAt: daysAgo(200) });
+    await setEntry("miss", { verifiedAt: daysAgo(200) });
+
+    const slugs = (
+      await knowledge.listEntries(ada, {
+        activeOnly: true,
+        query: "postgres",
+        tag: "env-vars",
+        notVerifiedSinceDays: 180,
+      })
+    ).items.map((entry) => entry.slug);
+    expect(slugs).toEqual(["hit"]);
+  });
+
+  test("without activeOnly still returns every visible status", async () => {
+    await create({ slug: "draft", title: "Draft" });
+    await create({ slug: "active", title: "Active", status: "active" });
+    expect((await knowledge.listEntries(ada)).items.map((entry) => entry.slug)).toEqual([
+      "active",
+      "draft",
+    ]);
+  });
+});
+
 describe("rights", () => {
   const slugs = async (principal: Principal) =>
     (await knowledge.listEntries(principal)).items.map((entry) => entry.slug);

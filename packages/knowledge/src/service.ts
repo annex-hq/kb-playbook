@@ -44,6 +44,14 @@ export type EntrySummary = {
   authorName: string;
 };
 
+/** One consult index item (R9): the list fields without `authorName`. */
+export type ConsultEntryIndexItem = Omit<EntrySummary, "authorName">;
+
+export function toConsultIndexItem(entry: EntrySummary): ConsultEntryIndexItem {
+  const { authorName: _author, ...item } = entry;
+  return item;
+}
+
 export type EntryListPage = {
   items: EntrySummary[];
   total: number;
@@ -376,7 +384,11 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
         and(
           visibleTo(member),
           ...query.words.map(containsWord),
-          query.status === undefined ? undefined : eq(entries.status, query.status),
+          query.activeOnly
+            ? eq(entries.status, "active")
+            : query.status === undefined
+              ? undefined
+              : eq(entries.status, query.status),
           query.tag === undefined ? undefined : arrayContains(entries.tags, [query.tag]),
           query.notVerifiedSinceDays === undefined
             ? undefined

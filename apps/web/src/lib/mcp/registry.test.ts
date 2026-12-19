@@ -1,4 +1,9 @@
-import { AuthenticationError, anonymous, type MemberPrincipal } from "@annex-hq/auth";
+import {
+  AuthenticationError,
+  anonymous,
+  type MemberPrincipal,
+  ValidationError,
+} from "@annex-hq/auth";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, test } from "vitest";
@@ -33,6 +38,13 @@ async function names(surface: McpSurface, who: MemberPrincipal) {
   const client = await connect(surface, who);
   return (await client.listTools()).tools.map((tool) => tool.name).sort();
 }
+
+describe("consult read tools", () => {
+  test("lists whoami and list_entries only (S14 partial)", async () => {
+    expect(await names("consult", readOnly)).toEqual(["list_entries", "whoami"]);
+    expect(await names("manage", readOnly)).toEqual(["list_entries", "whoami"]);
+  });
+});
 
 describe("whoami", () => {
   test.each(["consult", "manage"] as const)(
@@ -86,23 +98,28 @@ describe("write tools", () => {
 
   test("manage lists them for a full_access token", async () => {
     registerFakes();
-    expect(await names("manage", full)).toEqual(["fake_write", "fake_write_everywhere", "whoami"]);
+    expect(await names("manage", full)).toEqual([
+      "fake_write",
+      "fake_write_everywhere",
+      "list_entries",
+      "whoami",
+    ]);
   });
 
   test("manage hides them from a read_only token", async () => {
     registerFakes();
-    expect(await names("manage", readOnly)).toEqual(["whoami"]);
+    expect(await names("manage", readOnly)).toEqual(["list_entries", "whoami"]);
   });
 
   test("manage hides them from a session credential", async () => {
     registerFakes();
-    expect(await names("manage", session)).toEqual(["whoami"]);
+    expect(await names("manage", session)).toEqual(["list_entries", "whoami"]);
   });
 
   test("consult never lists a write tool, whatever the token", async () => {
     registerFakes();
-    expect(await names("consult", full)).toEqual(["fake_read", "whoami"]);
-    expect(await names("consult", readOnly)).toEqual(["fake_read", "whoami"]);
+    expect(await names("consult", full)).toEqual(["fake_read", "list_entries", "whoami"]);
+    expect(await names("consult", readOnly)).toEqual(["fake_read", "list_entries", "whoami"]);
   });
 
   test("a write tool runs with the validated input of a full_access token", async () => {
@@ -131,6 +148,32 @@ describe("registerTool", () => {
         handler: () => 1,
       }),
     ).toThrow(/already registered/);
+  });
+});
+
+describe("typed errors", () => {
+  test("map a ValidationError to isError with the API error JSON", async () => {
+    const unregister = registerTool({
+      surface: "consult",
+      name: "explode",
+      scope: "read",
+      schema: {},
+      handler: () => {
+        throw new ValidationError("Invalid fields: limit", ["limit"]);
+      },
+    });
+    const client = await connect("consult", readOnly);
+    const result = await client.callTool({ name: "explode", arguments: {} });
+    expect(result.isError).toBe(true);
+    expect(result.content).toEqual([
+      {
+        type: "text",
+        text: JSON.stringify({
+          error: { code: "validation_failed", message: "Invalid fields: limit", fields: ["limit"] },
+        }),
+      },
+    ]);
+    unregister();
   });
 });
 
