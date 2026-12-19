@@ -378,10 +378,13 @@ describe("listEntries", () => {
     expect(second.items).toEqual(all.slice(100));
   });
 
-  test("lowers a limit above 200 to 200", async () => {
+  test("lowers a limit above 200 to 200 items", async () => {
+    for (let index = 0; index < 201; index += 1) {
+      await create({ slug: `e-${index}`, title: `Entry ${index}` });
+    }
     const page = await knowledge.listEntries(ada, { limit: 500 });
-    expect(page.limit).toBe(200);
-    expect(page.items).toEqual([]);
+    expect(page).toMatchObject({ total: 201, limit: 200 });
+    expect(page.items).toHaveLength(200);
   });
 
   test.each([
@@ -392,6 +395,14 @@ describe("listEntries", () => {
     { limit: 1.5 },
   ] as const)("refuses invalid pagination %#", async (options) => {
     await expect(knowledge.listEntries(ada, options)).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  test("names every invalid field, as the API does", async () => {
+    const options = { limit: 0, offset: -1, order: "up" } as unknown as ListEntriesOptions;
+    await expect(knowledge.listEntries(ada, options)).rejects.toMatchObject({
+      message: "Invalid fields: limit, offset, order",
+      fields: ["limit", "offset", "order"],
+    });
   });
 });
 
@@ -489,12 +500,20 @@ describe("listEntries search, filters and sort", () => {
       ["at-181", 181],
       ["at-400", 400],
     ] as const) {
-      await create({ slug, title: slug === "at-400" ? "A" : "Z" });
+      await create({ slug, title: slug === "at-400" ? "Z" : "A" });
       await setEntry(slug, { verifiedAt: daysAgo(days) });
     }
     expect(await slugs({ notVerifiedSinceDays: 180 })).toEqual(["at-400", "at-181"]);
+    // An order without a sort turns the verification order round, it does not sort by title.
+    expect(await slugs({ notVerifiedSinceDays: 180, order: "asc" })).toEqual(["at-400", "at-181"]);
     expect(await slugs({ notVerifiedSinceDays: 180, order: "desc" })).toEqual(["at-181", "at-400"]);
-    expect(await slugs({ notVerifiedSinceDays: 180, sort: "title" })).toEqual(["at-400", "at-181"]);
+    expect(await slugs({ notVerifiedSinceDays: 180, sort: "title" })).toEqual(["at-181", "at-400"]);
+  });
+
+  test("ignores the NUL character, which the database refuses", async () => {
+    await create({ slug: "env", title: "Env", tags: ["ci"] });
+    expect(await slugs({ query: "\u0000" })).toEqual(["env"]);
+    expect(await slugs({ query: "e\u0000nv", tag: "c\u0000i" })).toEqual(["env"]);
   });
 
   test("another member's private entry is never a hit, for a member, an admin or an impersonating admin (S9)", async () => {

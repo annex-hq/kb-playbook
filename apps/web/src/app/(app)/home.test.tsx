@@ -242,11 +242,36 @@ describe("home", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Status" }), "deprecated");
     expect(push).toHaveBeenLastCalledWith("/?status=deprecated&tag=ci", { scroll: false });
     await user.click(screen.getByRole("switch", { name: /Not verified for more than 180 days/ }));
-    expect(push).toHaveBeenLastCalledWith("/?tag=ci&notVerified=1", { scroll: false });
+    expect(push).toHaveBeenLastCalledWith("/?status=deprecated&tag=ci&notVerified=1", {
+      scroll: false,
+    });
     await user.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "updatedAt");
-    expect(push).toHaveBeenLastCalledWith("/?tag=ci&sort=updatedAt", { scroll: false });
     await user.selectOptions(screen.getByRole("combobox", { name: "Order" }), "desc");
-    expect(push).toHaveBeenLastCalledWith("/?tag=ci&order=desc", { scroll: false });
+    expect(push).toHaveBeenLastCalledWith(
+      "/?status=deprecated&tag=ci&notVerified=1&sort=updatedAt&order=desc",
+      { scroll: false },
+    );
+  });
+
+  it("keeps a chosen filter while the list it asked for is not rendered yet", async () => {
+    vi.useFakeTimers();
+    listEntries.mockResolvedValue(page([entry("a")]));
+    await renderScreen();
+    const status = screen.getByRole("combobox", { name: "Status" });
+    const stale = screen.getByRole("switch", { name: /Not verified/ });
+
+    fireEvent.change(status, { target: { value: "active" } });
+    fireEvent.click(stale);
+    expect(status).toHaveValue("active");
+    expect(stale).toBeChecked();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
+      target: { value: "env" },
+    });
+    act(() => vi.advanceTimersByTime(300));
+    expect(push).toHaveBeenLastCalledWith("/?q=env&status=active&notVerified=1", {
+      scroll: false,
+    });
   });
 
   it("puts the filters in a disclosure counting the active ones, with Clear filters", async () => {

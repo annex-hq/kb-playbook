@@ -26,19 +26,18 @@ export function EntryFilters({ filters }: { filters: ListFilters }) {
   const router = useRouter();
   const panelId = useId();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState(filters.q);
-  const [tag, setTag] = useState(filters.tag);
+  // What the controls show: ahead of `filters` while the list they ask for loads.
+  const [chosen, setChosen] = useState(filters);
   // The address this screen last went to: the filters it renders next are its own.
   const sent = useRef(listHref(filters));
   const [shown, setShown] = useState(filters);
 
-  // New filters from elsewhere (Back, Forward) replace what the fields hold; ours keep the typing.
+  // New filters from elsewhere (Back, Forward) replace what the controls hold; ours keep it.
   if (shown !== filters) {
     setShown(filters);
     if (listHref(filters) !== sent.current) {
       sent.current = listHref(filters);
-      setQuery(filters.q);
-      setTag(filters.tag);
+      setChosen(filters);
     }
   }
 
@@ -49,15 +48,19 @@ export function EntryFilters({ filters }: { filters: ListFilters }) {
 
   // No dependency list: each render while typing restarts the pause.
   useEffect(() => {
-    const typed = { ...filters, q: query, tag };
-    if (listHref(typed) === sent.current) return;
-    const timer = setTimeout(() => go(typed), SEARCH_DELAY_MS);
+    if (listHref(chosen) === sent.current) return;
+    const timer = setTimeout(() => go(chosen), SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
   });
 
-  // Typed text not yet applied goes with any other change.
-  const change = (values: Partial<ListFilters>) => go({ ...filters, q: query, tag, ...values });
-  const active = activeFilterCount(filters);
+  const type = (values: Partial<ListFilters>) => setChosen({ ...chosen, ...values });
+  // Applied at once, with any typed text still waiting for its pause.
+  const change = (values: Partial<ListFilters>) => {
+    const next = { ...chosen, ...values };
+    setChosen(next);
+    go(next);
+  };
+  const active = activeFilterCount(chosen);
 
   return (
     <search>
@@ -71,8 +74,8 @@ export function EntryFilters({ filters }: { filters: ListFilters }) {
         <Field
           label={messages.searchLabel}
           type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          value={chosen.q}
+          onChange={(event) => type({ q: event.target.value })}
         />
         <button
           type="button"
@@ -99,7 +102,7 @@ export function EntryFilters({ filters }: { filters: ListFilters }) {
         >
           <Select
             label={messages.statusFilterLabel}
-            value={filters.status ?? ""}
+            value={chosen.status ?? ""}
             onChange={(event) =>
               change({ status: ENTRY_STATUSES.find((status) => status === event.target.value) })
             }
@@ -113,12 +116,12 @@ export function EntryFilters({ filters }: { filters: ListFilters }) {
           </Select>
           <Field
             label={messages.tagFilterLabel}
-            value={tag}
-            onChange={(event) => setTag(event.target.value)}
+            value={chosen.tag}
+            onChange={(event) => type({ tag: event.target.value })}
           />
           <Select
             label={messages.sortLabel}
-            value={filters.sort ?? ""}
+            value={chosen.sort ?? ""}
             onChange={(event) => change({ sort: LIST_SORTS.find((s) => s === event.target.value) })}
           >
             <option value="">{messages.sortNames.default}</option>
@@ -130,7 +133,7 @@ export function EntryFilters({ filters }: { filters: ListFilters }) {
           </Select>
           <Select
             label={messages.orderLabel}
-            value={filters.order ?? "asc"}
+            value={chosen.order ?? "asc"}
             onChange={(event) =>
               change({ order: LIST_ORDERS.find((o) => o === event.target.value) })
             }
@@ -145,11 +148,11 @@ export function EntryFilters({ filters }: { filters: ListFilters }) {
             <Switch
               label={messages.notVerifiedFilter(NOT_VERIFIED_DAYS)}
               description={messages.notVerifiedFilterHelp}
-              checked={filters.notVerified}
+              checked={chosen.notVerified}
               onChange={(event) => change({ notVerified: event.target.checked })}
             />
           </div>
-          {isFiltered(filters) ? (
+          {isFiltered(chosen) ? (
             <a href="/" className={`${clearLinkClass} desktop:self-center`}>
               {messages.clearFilters}
             </a>

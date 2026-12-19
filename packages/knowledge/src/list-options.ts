@@ -32,7 +32,7 @@ export type ListEntriesQuery = {
   status: EntryStatus | undefined;
   tag: string | undefined;
   notVerifiedSinceDays: number | undefined;
-  /** `verifiedAt` with the not-verified filter and no sort or order asked, else `title` by default. */
+  /** With no sort asked: `verifiedAt` under the not-verified filter, else `title`. */
   sort: ListSort | "verifiedAt";
   order: ListOrder;
   limit: number;
@@ -41,41 +41,48 @@ export type ListEntriesQuery = {
 
 type Field = "limit" | "offset" | "status" | "notVerifiedSinceDays" | "sort" | "order";
 
-const invalid = (name: Field) => new ValidationError(`Invalid fields: ${name}`, [name]);
-
-/** An integer at least `minimum`, or a `ValidationError` naming the field. */
-function integerField(name: Field, value: number, minimum: number): number {
-  if (!Number.isInteger(value) || value < minimum) throw invalid(name);
-  return value;
-}
-
-/** `value` when absent or one of `allowed`, else a `ValidationError` naming the field. */
-function oneOf<T extends string>(name: Field, allowed: readonly T[], value: string | undefined) {
-  if (value !== undefined && !(allowed as readonly string[]).includes(value)) throw invalid(name);
-  return value as T | undefined;
-}
+/** The text without NUL characters, which PostgreSQL refuses in any value. */
+const clean = (text = "") => text.replaceAll("\0", "");
 
 /**
  * `limit` (default 100, a larger value lowered to 200), `offset` (default 0), the filters and the
- * order; an invalid value throws a `ValidationError`, as the API list pagination does.
+ * order; invalid values throw one `ValidationError` naming every invalid field, as the API does.
  */
 export function parseListEntriesOptions(options: ListEntriesOptions = {}): ListEntriesQuery {
-  const limit = Math.min(integerField("limit", options.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
-  const offset = integerField("offset", options.offset ?? 0, 0);
+  const invalid: Field[] = [];
+
+  /** An integer at least `minimum`, or the field is invalid. */
+  const integer = (name: Field, value: number, minimum: number) => {
+    if (!Number.isInteger(value) || value < minimum) invalid.push(name);
+    return value;
+  };
+  /** `value` when absent or one of `allowed`, else the field is invalid. */
+  const oneOf = <T extends string>(name: Field, allowed: readonly T[], value?: string) => {
+    if (value !== undefined && !(allowed as readonly string[]).includes(value)) invalid.push(name);
+    return value as T | undefined;
+  };
+
+  const limit = Math.min(integer("limit", options.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
+  const offset = integer("offset", options.offset ?? 0, 0);
+  const status = oneOf("status", ENTRY_STATUSES, options.status);
   const notVerifiedSinceDays =
     options.notVerifiedSinceDays === undefined
       ? undefined
-      : integerField("notVerifiedSinceDays", options.notVerifiedSinceDays, 0);
+      : integer("notVerifiedSinceDays", options.notVerifiedSinceDays, 0);
   const sort = oneOf("sort", LIST_SORTS, options.sort);
   const order = oneOf("order", LIST_ORDERS, options.order);
-  const tag = options.tag?.trim().toLowerCase();
+  if (invalid.length > 0) {
+    throw new ValidationError(`Invalid fields: ${invalid.join(", ")}`, invalid);
+  }
+
   return {
-    words: (options.query ?? "").split(/\s+/).filter((word) => word !== ""),
-    status: oneOf("status", ENTRY_STATUSES, options.status),
-    tag: tag || undefined,
+    words: clean(options.query)
+      .split(/\s+/)
+      .filter((word) => word !== ""),
+    status,
+    tag: clean(options.tag).trim().toLowerCase() || undefined,
     notVerifiedSinceDays,
-    sort:
-      sort ?? (notVerifiedSinceDays !== undefined && order === undefined ? "verifiedAt" : "title"),
+    sort: sort ?? (notVerifiedSinceDays === undefined ? "title" : "verifiedAt"),
     order: order ?? "asc",
     limit,
     offset,
