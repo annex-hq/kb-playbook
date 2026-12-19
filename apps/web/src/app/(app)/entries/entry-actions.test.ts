@@ -66,7 +66,7 @@ describe("create", () => {
       },
       values: { ...typed, ...values },
     });
-    expect(await knowledge.listEntries(ada)).toEqual([]);
+    expect(await knowledge.listEntries(ada)).toMatchObject({ items: [], total: 0 });
   });
 
   test("words a malformed slug, too many tags and a taken slug", async () => {
@@ -157,7 +157,7 @@ describe.each(["verify", "remove"] as const)("%s", (action) => {
     expect(await actions[action]("env-vars")).toEqual({
       redirect: action === "verify" ? "/entries/env-vars?verified=1" : "/?deleted=1",
     });
-    expect(await knowledge.listEntries(ada)).toHaveLength(action === "verify" ? 1 : 0);
+    expect((await knowledge.listEntries(ada)).items).toHaveLength(action === "verify" ? 1 : 0);
   });
 
   test("redirects to the not found entry page when the entry vanished", async () => {

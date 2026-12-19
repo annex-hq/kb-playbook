@@ -11,10 +11,13 @@ export {
 export type { ConflictCode, Problem } from "./errors.ts";
 export { ConflictError, EntryValidationError } from "./errors.ts";
 export type { EntryInput, UpdateEntryInput } from "./input.ts";
-export type { EntryStatus } from "./rules.ts";
+export type { ListEntriesOptions } from "./list-options.ts";
+export type { EntryStatus, ListOrder, ListSort } from "./rules.ts";
+export { LIST_ORDERS, LIST_SORTS } from "./rules.ts";
 export type {
   EditableEntry,
   Entry,
+  EntryListPage,
   EntrySummary,
   HistoryLine,
   HistoryPage,

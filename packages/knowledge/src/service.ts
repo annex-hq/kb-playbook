@@ -7,11 +7,16 @@ import {
   requireMember,
 } from "@annex-hq/auth";
 import { entries, entryHistory, users } from "@annex-hq/database";
-import { and, desc, eq, lt, or } from "drizzle-orm";
+import { and, arrayContains, desc, eq, ilike, lt, lte, or, type SQL, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { ConflictError } from "./errors.ts";
 import { type EntryInput, parseEntry, type UpdateEntryInput } from "./input.ts";
-import type { EntryStatus } from "./rules.ts";
+import {
+  type ListEntriesOptions,
+  type ListEntriesQuery,
+  parseListEntriesOptions,
+} from "./list-options.ts";
+import { ENTRY_STATUSES, type EntryStatus } from "./rules.ts";
 
 export type Entry = typeof entries.$inferSelect & {
   /** Current display name of the original author. */
@@ -26,13 +31,24 @@ export type EditableEntry = Entry & {
   canMakePrivate: boolean;
 };
 
-/** What the list of entries shows of one. */
+/** One index item of `listEntries` (R5): no `rule`, `rationale` or `body`. */
 export type EntrySummary = {
   slug: string;
   title: string;
   summary: string;
+  tags: string[];
   status: EntryStatus;
   private: boolean;
+  updatedAt: Date;
+  verifiedAt: Date;
+  authorName: string;
+};
+
+export type EntryListPage = {
+  items: EntrySummary[];
+  total: number;
+  limit: number;
+  offset: number;
 };
 
 /** One write of an entry: who, what, which fields, when. */
@@ -77,6 +93,39 @@ function isSlugTaken(error: unknown): boolean {
 /** The entries `member` may see: every shared one and their own private ones, whatever their profile. */
 const visibleTo = (member: Member) =>
   or(eq(entries.private, false), eq(entries.authorId, member.userId));
+
+/** `%`, `_` and the escape character itself as ordinary text in an `ILIKE` pattern. */
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+
+/** Fields a word of `listEntries` is searched in, besides the tags. */
+const SEARCHED = [
+  entries.slug,
+  entries.title,
+  entries.summary,
+  entries.appliesWhen,
+  entries.rule,
+  entries.body,
+];
+
+/** `word` as a case-insensitive substring of a searched field or of a tag. */
+function containsWord(word: string): SQL | undefined {
+  const pattern = `%${escapeLike(word)}%`;
+  // A word holds no whitespace, so it cannot span two tags joined by a space.
+  return or(
+    ...SEARCHED.map((field) => ilike(field, pattern)),
+    ilike(sql`array_to_string(${entries.tags}, ' ')`, pattern),
+  );
+}
+
+type Sortable = Pick<EntrySummary, "title" | "status" | "updatedAt" | "verifiedAt">;
+
+/** The ascending comparison of each order of `listEntries`. */
+const LIST_ORDER: Record<ListEntriesQuery["sort"], (a: Sortable, b: Sortable) => number> = {
+  title: (a, b) => byTitle.compare(a.title, b.title),
+  status: (a, b) => ENTRY_STATUSES.indexOf(a.status) - ENTRY_STATUSES.indexOf(b.status),
+  updatedAt: (a, b) => a.updatedAt.getTime() - b.updatedAt.getTime(),
+  verifiedAt: (a, b) => a.verifiedAt.getTime() - b.verifiedAt.getTime(),
+};
 
 /** Only the original author can make a non-private entry private. */
 const canMakePrivate = (member: Member, entry: { private: boolean; authorId: string }) =>
@@ -298,23 +347,56 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
     });
   }
 
-  /** The entries the caller may see, by title, A to Z. */
-  async function listEntries(principal: Principal): Promise<EntrySummary[]> {
+  /**
+   * The entries the caller may see that match every filter given, in the order asked (title A–Z by
+   * default, then slug), as one page.
+   */
+  async function listEntries(
+    principal: Principal,
+    options?: ListEntriesOptions,
+  ): Promise<EntryListPage> {
     const member = await requireReader(principal);
+    const query = parseListEntriesOptions(options);
+    const { limit, offset } = query;
     const rows = await db
       .select({
         slug: entries.slug,
         title: entries.title,
         summary: entries.summary,
+        tags: entries.tags,
         status: entries.status,
         private: entries.private,
+        updatedAt: entries.updatedAt,
+        verifiedAt: entries.verifiedAt,
+        authorName: users.displayName,
       })
       .from(entries)
-      .where(visibleTo(member));
+      .innerJoin(users, eq(users.id, entries.authorId))
+      .where(
+        and(
+          visibleTo(member),
+          ...query.words.map(containsWord),
+          query.status === undefined ? undefined : eq(entries.status, query.status),
+          query.tag === undefined ? undefined : arrayContains(entries.tags, [query.tag]),
+          query.notVerifiedSinceDays === undefined
+            ? undefined
+            : // More than N whole days, as `notVerifiedDays` counts them.
+              lte(
+                entries.verifiedAt,
+                new Date(clock().getTime() - (query.notVerifiedSinceDays + 1) * DAY_MS),
+              ),
+        ),
+      );
     // Sorted here: the order must not depend on the collation of the database.
-    return rows.sort(
-      (a, b) => byTitle.compare(a.title, b.title) || byTitle.compare(a.slug, b.slug),
+    const compare = LIST_ORDER[query.sort];
+    const direction = query.order === "asc" ? 1 : -1;
+    rows.sort(
+      (a, b) =>
+        direction * compare(a, b) ||
+        byTitle.compare(a.title, b.title) ||
+        byTitle.compare(a.slug, b.slug),
     );
+    return { items: rows.slice(offset, offset + limit), total: rows.length, limit, offset };
   }
 
   return {
