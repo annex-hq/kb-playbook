@@ -40,9 +40,10 @@ async function names(surface: McpSurface, who: MemberPrincipal) {
 }
 
 describe("consult read tools", () => {
-  test("lists whoami and list_entries only (S14 partial)", async () => {
-    expect(await names("consult", readOnly)).toEqual(["list_entries", "whoami"]);
-    expect(await names("manage", readOnly)).toEqual(["list_entries", "whoami"]);
+  test("lists whoami, list_entries, get_entry and list_categories only (S14)", async () => {
+    const readTools = ["get_entry", "list_categories", "list_entries", "whoami"];
+    expect(await names("consult", readOnly)).toEqual(readTools);
+    expect(await names("manage", readOnly)).toEqual(readTools);
   });
 });
 
@@ -101,6 +102,8 @@ describe("write tools", () => {
     expect(await names("manage", full)).toEqual([
       "fake_write",
       "fake_write_everywhere",
+      "get_entry",
+      "list_categories",
       "list_entries",
       "whoami",
     ]);
@@ -108,18 +111,40 @@ describe("write tools", () => {
 
   test("manage hides them from a read_only token", async () => {
     registerFakes();
-    expect(await names("manage", readOnly)).toEqual(["list_entries", "whoami"]);
+    expect(await names("manage", readOnly)).toEqual([
+      "get_entry",
+      "list_categories",
+      "list_entries",
+      "whoami",
+    ]);
   });
 
   test("manage hides them from a session credential", async () => {
     registerFakes();
-    expect(await names("manage", session)).toEqual(["list_entries", "whoami"]);
+    expect(await names("manage", session)).toEqual([
+      "get_entry",
+      "list_categories",
+      "list_entries",
+      "whoami",
+    ]);
   });
 
   test("consult never lists a write tool, whatever the token", async () => {
     registerFakes();
-    expect(await names("consult", full)).toEqual(["fake_read", "list_entries", "whoami"]);
-    expect(await names("consult", readOnly)).toEqual(["fake_read", "list_entries", "whoami"]);
+    expect(await names("consult", full)).toEqual([
+      "fake_read",
+      "get_entry",
+      "list_categories",
+      "list_entries",
+      "whoami",
+    ]);
+    expect(await names("consult", readOnly)).toEqual([
+      "fake_read",
+      "get_entry",
+      "list_categories",
+      "list_entries",
+      "whoami",
+    ]);
   });
 
   test("a write tool runs with the validated input of a full_access token", async () => {

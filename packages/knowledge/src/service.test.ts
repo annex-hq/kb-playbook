@@ -13,6 +13,7 @@ import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { ConflictError, EntryValidationError } from "./errors.ts";
 import type { EntryInput, UpdateEntryInput } from "./input.ts";
 import type { ListEntriesOptions } from "./list-options.ts";
+import { toConsultGetItem } from "./service.ts";
 import { createTestKnowledge } from "./testing.ts";
 
 const now = new Date("2026-03-04T05:06:07.089Z");
@@ -331,6 +332,80 @@ describe("listEntries activeOnly", () => {
       "active",
       "draft",
     ]);
+  });
+});
+
+describe("getEntry activeOnly", () => {
+  beforeEach(async () => {
+    await create({ slug: "draft", title: "Draft" });
+    await create({ slug: "deprecated", title: "Old", status: "deprecated" });
+    await create({ slug: "secret", title: "Secret", status: "active" });
+    await create({
+      slug: "shared",
+      title: "Shared",
+      status: "active",
+      private: false,
+      appliesWhen: "always",
+      rule: "Do it",
+      rationale: "Because",
+    });
+  });
+
+  test("returns full consult get fields with category null (S2)", async () => {
+    const entry = await knowledge.getEntry(ada, "shared", { activeOnly: true });
+    expect(toConsultGetItem(entry)).toMatchObject({
+      slug: "shared",
+      title: "Shared",
+      summary: "When reading a variable",
+      category: null,
+      status: "active",
+      appliesWhen: "always",
+      rule: "Do it",
+      rationale: "Because",
+    });
+    const shaped = toConsultGetItem(entry);
+    expect(shaped).not.toHaveProperty("authorName");
+    expect(shaped).not.toHaveProperty("notVerifiedDays");
+    expect(shaped).not.toHaveProperty("authorId");
+  });
+
+  test("own draft and deprecated answer like missing (S3)", async () => {
+    const missing = await knowledge.getEntry(ada, "nothing").catch((error: unknown) => error);
+    expect(missing).toBeInstanceOf(NotFoundError);
+    for (const slug of ["draft", "deprecated"]) {
+      await expect(knowledge.getEntry(ada, slug, { activeOnly: true })).rejects.toEqual(missing);
+    }
+    expect((await knowledge.getEntry(ada, "draft")).title).toBe("Draft");
+  });
+
+  test("another member's private active answers like missing (S4)", async () => {
+    const bob = await newMember("Bob");
+    const admin = await newMember("Root", "admin");
+    const impersonating: Principal = { ...bob, impersonatorId: admin.member.userId };
+    const missing = await knowledge.getEntry(bob, "nothing").catch((error: unknown) => error);
+    for (const principal of [bob, readOnly(bob), admin, impersonating]) {
+      await expect(knowledge.getEntry(principal, "secret", { activeOnly: true })).rejects.toEqual(
+        missing,
+      );
+    }
+  });
+
+  test("author's private active is visible (S1 get)", async () => {
+    for (const principal of [ada, readOnly(ada)]) {
+      expect((await knowledge.getEntry(principal, "secret", { activeOnly: true })).title).toBe(
+        "Secret",
+      );
+    }
+  });
+
+  test("read_only and impersonating admin match member visibility (S9, S10)", async () => {
+    const admin = await newMember("Root", "admin");
+    const impersonating: Principal = { ...ada, impersonatorId: admin.member.userId };
+    for (const principal of [readOnly(ada), impersonating]) {
+      expect((await knowledge.getEntry(principal, "secret", { activeOnly: true })).slug).toBe(
+        "secret",
+      );
+    }
   });
 });
 

@@ -2,7 +2,7 @@
 
 Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm check:docs` fails when one is missing.
 
-- [api.md](api.md): the REST API conventions (surfaces, bearer-only authentication, `withApi`, error table, pagination), the OpenAPI specification and how to add a route.
+- [api.md](api.md): the REST API conventions (surfaces, bearer-only authentication, `withApi`, error table, pagination), the consult entry index, get and categories routes, the OpenAPI specification and how to add a route.
 - [architecture.md](architecture.md): monorepo structure, layer rules and the checks that enforce them.
 - [adr/README.md](adr/README.md): index of the architecture decision records.
 - [authentication.md](authentication.md): the authentication tables and services (sessions, sign-in, first admin, personal API tokens and bearer authentication, invitations, the members list and deactivation, the invitation link validity setting, display name and password changes), the setup, sign-in, sign-out, Account, Accounts and invitation acceptance screens and the page guard, the cookie, the rate limit and the errors.
@@ -15,7 +15,7 @@ Index of `docs/`. Every file in this folder is listed here, one line each; `pnpm
 - [design-system.md](design-system.md): Tailwind tokens (colour roles, light and dark themes, contrast), the base components and the rule "role tokens only".
 - [entries.md](entries.md): entry fields, privacy, writes, history, list and search, Markdown rendering and the entry screens.
 - [interface-standards.md](interface-standards.md): accessibility, performance, SEO, mobile-first and strings standards, and the app shell layout.
-- [mcp.md](mcp.md): the MCP server (`/mcp/consult` and `/mcp/manage`), bearer-only authentication, the tool registry and how to connect a client.
+- [mcp.md](mcp.md): the MCP server (`/mcp/consult` and `/mcp/manage`), bearer-only authentication, the read tools (`whoami`, `list_entries`, `get_entry`, `list_categories`), the tool registry and how to connect a client.
 - [persistence.md](persistence.md): migrations, `getDb()`, `createTestDb()` and the rules for schema changes.
 - [runbook.md](runbook.md): the Neon plan and point-in-time restore window, how to restore, the `verify-restore` check, the restore drill log, the promotion to production and the rollback.
 - [security.md](security.md): security headers sent on every response, how Markdown is rendered and the rate limiter usage rule.

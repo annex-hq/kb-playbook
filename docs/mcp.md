@@ -38,6 +38,8 @@ A tool is registered for a request only if its surface matches and, for a `write
 
 `whoami` (both surfaces, `read`) returns `{ displayName, scope }` of the token in use, never the login. It proves the stack; a later feature keeps or removes it.
 
+Consult (and manage, as read tools): `list_entries`, `get_entry`, `list_categories`, plus `whoami`. Same payloads as the consult API. Typed errors become `isError` with `{ error: { code, message, fields? } }`.
+
 ## Connecting a client
 
 Create a personal API token on the Account screen (see [authentication.md](authentication.md)), then configure the MCP client with the URL of the surface and the bearer header:

@@ -10,6 +10,7 @@ import { entries, entryHistory, users } from "@annex-hq/database";
 import { and, arrayContains, desc, eq, ilike, lt, lte, or, type SQL, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { ConflictError } from "./errors.ts";
+import type { GetEntryOptions } from "./get-options.ts";
 import { type EntryInput, parseEntry, type UpdateEntryInput } from "./input.ts";
 import {
   type ListEntriesOptions,
@@ -50,6 +51,29 @@ export type ConsultEntryIndexItem = Omit<EntrySummary, "authorName">;
 export function toConsultIndexItem(entry: EntrySummary): ConsultEntryIndexItem {
   const { authorName: _author, ...item } = entry;
   return item;
+}
+
+/** One consult get item (R9): index fields, full entry text, `category` stubbed; no owner or history. */
+export type ConsultEntryGetItem = ConsultEntryIndexItem & {
+  category: null;
+  appliesWhen: string;
+  notAppliesWhen: string | null;
+  rule: string;
+  rationale: string;
+  alternatives: string | null;
+  body: string | null;
+  createdAt: Date;
+};
+
+export function toConsultGetItem(entry: Entry): ConsultEntryGetItem {
+  const {
+    authorName: _author,
+    notVerifiedDays: _days,
+    id: _id,
+    authorId: _authorId,
+    ...fields
+  } = entry;
+  return { ...fields, category: null };
 }
 
 export type EntryListPage = {
@@ -212,9 +236,20 @@ export function createKnowledge({ db, clock = () => new Date() }: Dependencies) 
     };
   }
 
-  /** The visible entry of `slug`; a missing one and a hidden one give the same `NotFoundError`. */
-  async function getEntry(principal: Principal, slug: string): Promise<Entry> {
-    return readEntry(await requireReader(principal), slug);
+  /**
+   * The visible entry of `slug`; a missing one and a hidden one give the same `NotFoundError`. With
+   * `activeOnly`, draft and deprecated entries give that answer too.
+   */
+  async function getEntry(
+    principal: Principal,
+    slug: string,
+    options?: GetEntryOptions,
+  ): Promise<Entry> {
+    const entry = await readEntry(await requireReader(principal), slug);
+    if (options?.activeOnly === true && entry.status !== "active") {
+      throw new NotFoundError("Entry not found");
+    }
+    return entry;
   }
 
   /** `getEntry` for the edit form, with what the caller may change. */
